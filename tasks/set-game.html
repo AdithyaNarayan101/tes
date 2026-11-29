@@ -1,0 +1,1123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Set game (generalised) — verify, search &amp; reveal</title>
+<style>
+:root{--bg:#f4f5f7;--fg:#1f2328;--muted:#656d76;--line:#d0d7de;--accent:#0b6bcb;--ok:#1a7f37;--bad:#cf222e;--s1:#0072B2;--s2:#D55E00}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+body{overscroll-behavior:none}
+#app{display:flex;flex-direction:column;height:100vh}
+@supports(height:100dvh){#app{height:100dvh}}
+#hud{display:none;flex:0 0 auto;align-items:center;gap:8px;padding:6px 10px;padding-top:max(6px,env(safe-area-inset-top));background:#fff;border-bottom:1px solid var(--line)}
+#hud.on{display:flex}
+#counter{font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums}
+#prog{flex:1;min-width:16px;height:8px;background:#e5e7eb;border-radius:4px;overflow:hidden}
+#prog>div{height:100%;width:0;background:var(--accent);transition:width .2s}
+.hbtn{font:inherit;font-size:14px;padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:#fff;color:var(--fg);cursor:pointer;white-space:nowrap}
+.hbtn.warn{color:var(--bad);border-color:#f1aeb5}
+#stage{flex:1 1 auto;position:relative;overflow:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:10px}
+#stage.scroll{justify-content:flex-start}
+#bar{flex:0 0 auto;display:none;gap:12px;justify-content:center;padding:10px;padding-bottom:max(10px,env(safe-area-inset-bottom));background:#fff;border-top:1px solid var(--line)}
+#bar.on{display:flex}
+.big{flex:1;max-width:340px;min-height:60px;font:inherit;font-size:20px;font-weight:600;border-radius:12px;border:none;color:#fff;cursor:pointer;touch-action:manipulation}
+.big small{display:block;font-size:12px;font-weight:400;opacity:.85}
+.big.no{background:#57606a}.big.draw{background:#1a7f64}
+.card.slot{background:transparent;box-shadow:none;outline:2px dashed #c4ccd4;outline-offset:-2px}.big.yes{background:var(--accent)}.big.clear{background:#57606a;max-width:220px}
+.big:disabled{opacity:.45}
+body.touch .keyhint{display:none}
+.cards{display:grid;gap:10px;justify-content:center;align-content:center}
+.card{position:relative;border-radius:10px;box-shadow:0 1px 3px rgba(0,0,0,.22);background:#fff;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+.card.tap{cursor:pointer}
+.card.back .key{top:auto;bottom:16px;left:16px}
+.card svg{display:block;width:100%;height:auto;border-radius:10px}
+.card.sel{outline:4px solid var(--accent);outline-offset:2px}
+.card.hit{outline:4px solid var(--ok);outline-offset:2px}
+.card .key{position:absolute;top:7px;left:9px;font-size:12px;line-height:1;font-weight:700;color:#1f2328;background:#fff;border:1px solid #d0d7de;border-radius:4px;padding:2px 4px;pointer-events:none}
+body.touch .card .key{display:none}
+.fix{font-size:56px;color:#444;line-height:1}
+#fb{position:absolute;left:50%;top:14px;transform:translateX(-50%);padding:8px 16px;border-radius:10px;font-weight:600;color:#fff;display:none;z-index:5;max-width:92%;text-align:center}
+#fb.ok{background:var(--ok);display:block}#fb.bad{background:var(--bad);display:block}#fb.info{background:#57606a;display:block}
+.panel{width:100%;max-width:760px;background:#fff;border-radius:12px;padding:18px 20px;box-shadow:0 1px 4px rgba(0,0,0,.08);margin:6px 0}
+.panel h1{font-size:22px;margin:0 0 6px}.panel h2{font-size:17px;margin:16px 0 6px}
+.muted{color:var(--muted);font-size:14px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px 16px}
+label.f{display:flex;flex-direction:column;font-size:14px;gap:3px}
+label.c{display:flex;align-items:center;gap:6px;font-size:14px}
+input[type=text],input[type=number],select{font:inherit;padding:7px 8px;border:1px solid var(--line);border-radius:8px;width:100%;background:#fff}
+input[type=checkbox],input[type=radio]{width:18px;height:18px}
+.feats{display:flex;flex-wrap:wrap;gap:6px 14px}
+.btn{font:inherit;font-weight:600;padding:12px 20px;border-radius:10px;border:none;background:var(--accent);color:#fff;cursor:pointer;touch-action:manipulation}
+.btn.sec{background:#eaeef2;color:var(--fg)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:14px}
+#setupMsg{font-size:14px;margin-top:8px}
+#setupMsg.err{color:var(--bad)}
+.examples{display:flex;flex-wrap:wrap;gap:16px;margin:8px 0}
+.ex{flex:1 1 260px;min-width:0}.ex .cards{gap:6px;justify-content:flex-start}
+.ex .cards{display:flex;flex-wrap:wrap}.ex .card{width:84px;flex:0 0 auto}
+table.t{border-collapse:collapse;font-size:14px;width:100%;margin:6px 0;font-variant-numeric:tabular-nums}
+table.t th,table.t td{border-bottom:1px solid #eaeef2;padding:4px 6px;text-align:right}
+table.t th:first-child,table.t td:first-child{text-align:left}
+svg.plot{width:100%;height:auto;max-width:560px;display:block}
+svg.plot text{font:12px system-ui,sans-serif;fill:#57606a}
+svg.plot .lab{fill:#1f2328}
+#overlay{position:fixed;inset:0;background:rgba(15,20,25,.55);display:none;align-items:center;justify-content:center;z-index:20;padding:16px}
+#overlay.on{display:flex}
+#overlay .panel{max-width:420px;text-align:center}
+@media (max-width:440px){table.t{font-size:12px}table.t th,table.t td{padding:3px 3px}#counter{font-size:12px}.hbtn{font-size:12px;padding:5px 7px}#hud{gap:6px;padding-left:6px;padding-right:6px}.panel{padding:14px}}
+@media (max-width:360px){#counter{font-size:11px}.hbtn{font-size:11px;padding:4px 6px}#hud{gap:4px}.big{font-size:16px;min-height:54px}.long{display:none}}
+kbd{font:12px ui-monospace,monospace;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:1px 5px;background:#f6f8fa}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="hud">
+    <span id="counter"></span>
+    <div id="prog"><div></div></div>
+    <button class="hbtn" id="pauseBtn" type="button">Pause <span class="keyhint">(P)</span></button>
+    <button class="hbtn warn" id="endBtn" type="button">End<span class="long"> session</span></button>
+  </div>
+  <div id="stage" class="scroll"></div>
+  <div id="bar"></div>
+</div>
+<div id="overlay"></div>
+
+<script>
+'use strict';
+/* =====================================================================
+   Generalised "Set" task — verification (A) and search (B) modes.
+   Rule: a group of S cards is a set iff, for every active feature,
+   the S values are all the same or all different.
+   D features (any subset of FEATURES), V values each (3..5), 3<=S<=V.
+   ===================================================================== */
+const VERSION = '1.0.0';
+const TASK = 'set-game';
+const $ = s => document.querySelector(s);
+const stage = $('#stage'), bar = $('#bar'), hud = $('#hud'), overlay = $('#overlay');
+const isTouch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0 || matchMedia('(pointer:coarse)').matches;
+if (isTouch) document.body.classList.add('touch');
+
+/* ---------------- Feature registry ----------------
+   To add a feature: add an entry with key/label/names(V), then read it in
+   cardSVG() via fv(card,'key'). Value index 0 is the default when the
+   feature is not active. Generation/scoring code never needs to change. */
+const MAXV = 5;
+const OKABE = ['#D55E00', '#0072B2', '#009E73', '#CC79A7', '#E69F00'];
+const SIZE_NAMES = {3:['large','medium','small'],4:['xlarge','large','medium','small'],5:['xlarge','large','medium','small','xsmall']};
+const SHADE_NAMES = {3:['white','light','mid'],4:['white','light','mid','dark'],5:['white','pale','light','mid','dark']};
+const FEATURES = [
+  {key:'count',  label:'Number',     names:V=>['1','2','3','4','5'].slice(0,V)},
+  {key:'shape',  label:'Shape',      names:V=>['circle','triangle','square','cross','hexagon'].slice(0,V)},
+  {key:'color',  label:'Colour',     names:V=>['vermillion','blue','green','pink','orange'].slice(0,V)},
+  {key:'fill',   label:'Fill',       names:V=>['solid','empty','striped','dotted','crosshatch'].slice(0,V)},
+  {key:'size',   label:'Size',       names:V=>SIZE_NAMES[V]},
+  {key:'border', label:'Border',     names:V=>['plain','dashed','dotted','double','thick'].slice(0,V)},
+  {key:'shade',  label:'Background', names:V=>SHADE_NAMES[V]},
+];
+const FBYKEY = Object.fromEntries(FEATURES.map(f => [f.key, f]));
+
+/* ---------------- RNG (seeded, logged) ---------------- */
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+let rng = Math.random;
+const rint = n => Math.floor(rng() * n);
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=rint(i+1);[a[i],a[j]]=[a[j],a[i]]}return a}
+const range = n => [...Array(n).keys()];
+
+/* ---------------- Rule & generation ---------------- */
+let CTX = null; // {D,V,S,active:[keys],N,exactlyOne}
+const code = c => c.join('');
+const label = c => c.map((v,f) => FBYKEY[CTX.active[f]].names(CTX.V)[v]).join('-');
+
+function analyse(cards){
+  const same=[], diff=[], broken=[];
+  for (let f=0; f<CTX.D; f++){
+    const u = new Set(cards.map(c=>c[f])).size;
+    (u===1 ? same : u===cards.length ? diff : broken).push(CTX.active[f]);
+  }
+  return {isSet: broken.length===0, same, diff, broken};
+}
+function genCol(kind, V, S){
+  if (kind==='same'){const v=rint(V);return Array(S).fill(v)}
+  if (kind==='diff') return shuffle(range(V)).slice(0,S);
+  for (let i=0;i<200;i++){const a=range(S).map(()=>rint(V));const u=new Set(a).size;if(u>1&&u<S)return a}
+  return null;
+}
+// type 'set': exactly k features all-different, rest all-same.
+// type 'nonset': exactly k features broken, rest randomly same/diff.
+function makeGroup(type, k){
+  const {D,V,S} = CTX;
+  for (let a=0; a<400; a++){
+    const chosen = new Set(shuffle(range(D)).slice(0,k));
+    const cols = [];
+    let ok = true;
+    for (let f=0; f<D; f++){
+      const kind = type==='set' ? (chosen.has(f)?'diff':'same') : (chosen.has(f)?'broken':(rng()<.5?'same':'diff'));
+      const col = genCol(kind, V, S); if (!col){ok=false;break} cols.push(col);
+    }
+    if (!ok) continue;
+    const cards = range(S).map(i => cols.map(col => col[i]));
+    if (new Set(cards.map(code)).size === S) return cards;
+  }
+  return null;
+}
+function* combos(n, k, start=0, acc=[]){
+  if (acc.length===k){yield acc.slice();return}
+  for (let i=start;i<=n-(k-acc.length);i++){acc.push(i);yield* combos(n,k,i+1,acc);acc.pop()}
+}
+function formsSet(c, board){
+  for (const cb of combos(board.length, CTX.S-1)) if (analyse([...cb.map(i=>board[i]), c]).isSet) return true;
+  return false;
+}
+function countSets(board){let n=0;for(const cb of combos(board.length,CTX.S))if(analyse(cb.map(i=>board[i])).isSet)n++;return n}
+function makeBoard(k){
+  const {D,V,S,N,exactlyOne} = CTX;
+  for (let a=0; a<150; a++){
+    const g = makeGroup('set', k); if (!g) return null;
+    const board = g.slice(), codes = new Set(board.map(code));
+    let tries = 0;
+    while (board.length < N && tries < 6000){
+      tries++;
+      const c = range(D).map(()=>rint(V)), cc = code(c);
+      if (codes.has(cc)) continue;
+      if (exactlyOne && formsSet(c, board)) continue;
+      board.push(c); codes.add(cc);
+    }
+    if (board.length < N) continue;
+    const order = shuffle(range(N));
+    const shuffled = order.map(i => board[i]);
+    const target = range(S).map(i => order.indexOf(i)).sort((x,y)=>x-y);
+    const nSets = countSets(shuffled);
+    if (exactlyOne && nSets !== 1) continue;
+    return {cards: shuffled, target, nSets};
+  }
+  return null;
+}
+// balanced levels: cycle through the levels, reshuffled each cycle
+function balanced(levels, n){const out=[];while(out.length<n)out.push(...shuffle(levels.slice()));return out.slice(0,n)}
+function feasibleLevels(type){
+  return range(CTX.D).map(i=>i+1).filter(k=>{for(let t=0;t<5;t++)if(makeGroup(type,k))return true;return false});
+}
+// Random sampling: sets uniform over all ordered S-card sets, non-sets uniform over all
+// ordered S-card non-sets. For S=V=3 this makes any two cards uninformative about set/non-set.
+function setDiffProb(){ let P=1; for (let i=0;i<CTX.S;i++) P *= CTX.V-i; return P/(CTX.V+P) } // P(feature all-different) in a uniform set
+function randomLevel(){ const q = setDiffProb(); for(;;){ let k=0; for (let f=0;f<CTX.D;f++) if (rng()<q) k++; if (k>=1) return k } }
+const randomCard = () => range(CTX.D).map(()=>rint(CTX.V));
+function randomNonset(){
+  for (let a=0; a<5000; a++){
+    const cs = [], codes = new Set();
+    while (cs.length < CTX.S){ const c = randomCard(), cc = code(c); if (!codes.has(cc)){ codes.add(cc); cs.push(c) } }
+    if (!analyse(cs).isSet) return cs;
+  }
+  return null;
+}
+function buildVerifyBlock(n, pSet, sampling){
+  const nSet = Math.round(n*pSet), trials = [];
+  if (sampling === 'random'){
+    for (let i=0;i<nSet;i++){ const k = randomLevel(); trials.push({type:'set', level:k, cards:makeGroup('set',k)}) }
+    for (let i=0;i<n-nSet;i++){ const c = randomNonset(); trials.push({type:'nonset', level:analyse(c).broken.length, cards:c}) }
+  } else {
+    for (const k of balanced(CTX.setLevels, nSet)) trials.push({type:'set', level:k, cards:makeGroup('set',k)});
+    for (const k of balanced(CTX.nonLevels, n-nSet)) trials.push({type:'nonset', level:k, cards:makeGroup('nonset',k)});
+  }
+  return shuffle(trials);
+}
+// all sets (as sorted index lists) among the first k cards of a sequence
+function setsAmong(cards){ const out=[]; for (const cb of combos(cards.length, CTX.S)) if (analyse(cb.map(i=>cards[i])).isSet) out.push(cb); return out }
+function buildDrawBlock(n){
+  const trials = [];
+  for (let t=0;t<n;t++){
+    const seq = [], codes = new Set();
+    while (seq.length < CTX.maxCards){ const c = randomCard(), cc = code(c); if (!codes.has(cc)){ codes.add(cc); seq.push(c) } }
+    let avail = '';
+    for (let k=CTX.S; k<=seq.length && avail===''; k++){ const last = seq[k-1]; for (const cb of combos(k-1, CTX.S-1)) if (analyse([...cb.map(i=>seq[i]), last]).isSet){ avail = k; break } }
+    trials.push({type:'draw', level:avail, seq, setAvailableAt:avail});
+  }
+  return trials;
+}
+function buildSearchBlock(n){
+  return balanced(CTX.setLevels, n).map(k => {const b = makeBoard(k); return {type:'board', level:k, ...b}});
+}
+
+/* ---------------- Card rendering (original art) ---------------- */
+let uidN = 0;
+const POS = {1:[[0,0]],2:[[-22,0],[22,0]],3:[[-36,0],[0,0],[36,0]],4:[[-20,-20],[20,-20],[-20,20],[20,20]],5:[[-30,-22],[30,-22],[0,0],[-30,22],[30,22]]};
+function fv(card, key){const i=CTX.active.indexOf(key);return i<0?0:card[i]}
+function shapeSVG(s, x, y, r, a){
+  const p = pts => `<polygon points="${pts.map(q=>q.map(v=>v.toFixed(1)).join(',')).join(' ')}" ${a}/>`;
+  switch (s){
+    case 0: return `<circle cx="${x}" cy="${y}" r="${r.toFixed(1)}" ${a}/>`;
+    case 1: return p([[x,y-r*1.1],[x+r*1.12,y+r*.85],[x-r*1.12,y+r*.85]]);
+    case 2: {const h=r*.88;return `<rect x="${(x-h).toFixed(1)}" y="${(y-h).toFixed(1)}" width="${(2*h).toFixed(1)}" height="${(2*h).toFixed(1)}" ${a}/>`}
+    case 3: {const w=r*.4,L=r;return p([[x-w,y-L],[x+w,y-L],[x+w,y-w],[x+L,y-w],[x+L,y+w],[x+w,y+w],[x+w,y+L],[x-w,y+L],[x-w,y+w],[x-L,y+w],[x-L,y-w],[x-w,y-w]])}
+    case 4: return p(range(6).map(i=>[x+r*Math.cos(Math.PI/3*i),y+r*Math.sin(Math.PI/3*i)]));
+  }
+}
+function cardSVG(card){
+  const V = CTX.V, u = 'u'+(++uidN);
+  const n = fv(card,'count')+1, shp = fv(card,'shape'), col = OKABE[fv(card,'color')], fill = fv(card,'fill');
+  const sc = 1 - .5*fv(card,'size')/(V-1), r = 14*sc;
+  const g = Math.round(255 - 100*fv(card,'shade')/(V-1)), bg = `rgb(${g},${g},${g})`;
+  const b = fv(card,'border');
+  let border = '';
+  const R = (ins,sw,extra='') => `<rect x="${ins}" y="${ins}" width="${130-2*ins}" height="${100-2*ins}" rx="${10-ins/2}" fill="none" stroke="#3d444d" stroke-width="${sw}" ${extra}/>`;
+  if (b===0) border = R(1.5,1.5);
+  if (b===1) border = R(2.5,2.5,'stroke-dasharray="9 6"');
+  if (b===2) border = R(2.5,3,'stroke-dasharray="0.1 7" stroke-linecap="round"');
+  if (b===3) border = R(1.5,1.5) + R(6,1.5);
+  if (b===4) border = R(3.5,6);
+  const defs = `<defs>
+    <pattern id="${u}s" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="${col}" stroke-width="2.4"/></pattern>
+    <pattern id="${u}d" width="5" height="5" patternUnits="userSpaceOnUse"><circle cx="2.5" cy="2.5" r="1.35" fill="${col}"/></pattern>
+    <pattern id="${u}x" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 0L6 6M6 0L0 6" stroke="${col}" stroke-width="1.2"/></pattern></defs>`;
+  const fills = ['FILL', 'none', `url(#${u}s)`, `url(#${u}d)`, `url(#${u}x)`];
+  const a = `fill="${fill===0?col:fills[fill]}" stroke="${col}" stroke-width="2.4" stroke-linejoin="round"`;
+  const sy = POS[n].map(([dx,dy]) => shapeSVG(shp, 65+dx, 50+dy, r, a)).join('');
+  return `<svg viewBox="0 0 130 100" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${label(card)}">${defs}<rect x="0" y="0" width="130" height="100" rx="10" fill="${bg}"/>${border}${sy}</svg>`;
+}
+function backSVG(){
+  const u = 'b'+(++uidN);
+  return `<svg viewBox="0 0 130 100" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="face-down card"><defs><pattern id="${u}" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="9" height="9" fill="#35506b"/><rect width="4" height="9" fill="#41627f"/></pattern></defs><rect width="130" height="100" rx="10" fill="url(#${u})"/><rect x="8" y="8" width="114" height="84" rx="6" fill="none" stroke="#c9d6e3" stroke-width="1.5"/><circle cx="65" cy="50" r="17" fill="#35506b" stroke="#c9d6e3" stroke-width="1.5"/><text x="65" y="58" text-anchor="middle" font-size="22" font-weight="700" fill="#e8eef4" font-family="system-ui,sans-serif">?</text></svg>`;
+}
+const KEYS = '1234567890qwertyuioasdfghjklzxcvbnm'.split(''); // no 'p' (pause)
+function cardsGrid(cards, {tap=false, keys=false, cls=''}={}){
+  const g = document.createElement('div'); g.className = 'cards '+cls;
+  cards.forEach((c,i)=>{
+    const d = document.createElement('div'); d.className = 'card'+(tap?' tap':''); d.dataset.i = i;
+    d.innerHTML = cardSVG(c) + (keys && KEYS[i] ? `<span class="key">${KEYS[i].toUpperCase()}</span>` : '');
+    g.appendChild(d);
+  });
+  return g;
+}
+// choose columns that maximise card size within the stage
+function fitGrid(g, n, preferRow=false){
+  const W = stage.clientWidth - 24, H = stage.clientHeight - 24, gap = 10, asp = 100/130;
+  let best = {w:0, cols:1};
+  for (let cols=1; cols<=n; cols++){
+    const rows = Math.ceil(n/cols);
+    const w = Math.min((W-gap*(cols-1))/cols, ((H-gap*(rows-1))/rows)/asp, 300);
+    if (w >= best.w - 0.5) best = {w, cols}; // ties -> wider layout
+  }
+  if (preferRow && best.cols < n){ // a group reads best as one row if that costs little size
+    const w = Math.min((W-gap*(n-1))/n, H/asp, 300);
+    if (w >= 0.7*best.w) best = {w, cols:n};
+  }
+  g.style.gridTemplateColumns = `repeat(${best.cols}, ${Math.floor(best.w)}px)`;
+}
+let currentGrid = null;
+addEventListener('resize', ()=>{ if (currentGrid && currentGrid.isConnected) fitGrid(currentGrid, currentGrid.children.length, S && (S.mode==='verify'||S.mode==='reveal')) });
+
+/* ---------------- Settings / setup ---------------- */
+const P = new URLSearchParams(location.search);
+const DEFAULTS = {pid:'', mode:'verify', features:'count,shape,color,fill', V:3, S:3, blocks:4, trials:48,
+  practice:true, nPractice:12, feedback:true, pSet:'0.5', fixationMs:500, itiMs:500, timeoutS:10,
+  boardSize:12, exactlyOne:true, seed:'', dlBlocks:true, sampling:'', maxCards:21};
+const MODE_DEF = {verify:{blocks:4,trials:48,nPractice:12,timeoutS:10}, search:{blocks:3,trials:10,nPractice:3,timeoutS:60}, reveal:{blocks:4,trials:32,nPractice:8,timeoutS:30,sampling:'random'}, draw:{blocks:3,trials:8,nPractice:2,timeoutS:120}};
+MODE_DEF.verify.sampling = 'balanced';
+
+function setupScreen(){
+  hud.classList.remove('on'); bar.classList.remove('on'); stage.classList.add('scroll');
+  const d = {...DEFAULTS};
+  for (const k in d){ if (P.has(k)){ const v=P.get(k); d[k] = typeof d[k]==='boolean' ? v==='1'||v==='true' : typeof d[k]==='number' ? +v : v } }
+  if (!P.has('blocks')) d.blocks = MODE_DEF[d.mode].blocks;
+  if (!P.has('trials')) d.trials = MODE_DEF[d.mode].trials;
+  if (!P.has('nPractice')) d.nPractice = MODE_DEF[d.mode].nPractice;
+  if (!P.has('timeoutS')) d.timeoutS = MODE_DEF[d.mode].timeoutS;
+  if (!P.has('sampling')) d.sampling = MODE_DEF[d.mode].sampling || 'balanced';
+  const fs = d.features.split(',');
+  const backups = listBackups();
+  stage.innerHTML = `<div class="panel" id="setup">
+    <h1>Set game — generalised</h1>
+    <div class="muted">Find groups of cards where every feature is either all the same or all different. Version ${VERSION}.</div>
+    <h2>Session</h2>
+    <div class="grid2">
+      <label class="f">Participant ID<input type="text" id="pid" value="${d.pid}" autocomplete="off" placeholder="e.g. P01"></label>
+      <label class="f">Mode<select id="mode"><option value="verify">A · Verify (is this a set?)</option><option value="search">B · Search (find the set)</option><option value="reveal">C · Reveal (draw cards one by one, decide any time)</option><option value="draw">D · Draw &amp; find (draw until you see a set)</option></select></label>
+      <label class="f">Random seed (blank = random)<input type="text" id="seed" value="${d.seed}" inputmode="numeric"></label>
+    </div>
+    <h2>Card space</h2>
+    <div class="feats" id="feats">${FEATURES.map(f=>`<label class="c"><input type="checkbox" value="${f.key}" ${fs.includes(f.key)?'checked':''}>${f.label}</label>`).join('')}</div>
+    <div class="grid2" style="margin-top:10px">
+      <label class="f">Values per feature (V)<select id="V">${[3,4,5].map(v=>`<option ${v==d.V?'selected':''}>${v}</option>`).join('')}</select></label>
+      <label class="f">Cards per set (S)<select id="S"></select></label>
+    </div>
+    <div class="muted" id="spaceInfo"></div>
+    <h2>Design</h2>
+    <div class="grid2">
+      <label class="f">Test blocks<input type="number" id="blocks" min="1" max="20" value="${d.blocks}"></label>
+      <label class="f"><span id="trialsLab">Trials per block</span><input type="number" id="trials" min="1" max="400" value="${d.trials}"></label>
+      <label class="f">Practice trials<input type="number" id="nPractice" min="1" max="100" value="${d.nPractice}"></label>
+      <label class="f">Response timeout (s)<input type="number" id="timeoutS" min="1" max="600" step="0.5" value="${d.timeoutS}"></label>
+      <label class="f">Fixation (ms)<input type="number" id="fixationMs" min="0" max="5000" value="${d.fixationMs}"></label>
+      <label class="f">Inter-trial interval (ms)<input type="number" id="itiMs" min="0" max="5000" value="${d.itiMs}"></label>
+      <label class="f vonly">Proportion of set trials (one value, or a list cycled over blocks, e.g. 0.2,0.6)<input type="text" id="pSet" value="${d.pSet}"></label>
+      <label class="f vonly">Card sampling<select id="sampling"><option value="balanced">Balanced levels</option><option value="random">Random (natural statistics)</option></select></label>
+      <label class="f donly">Max cards that can be drawn<input type="number" id="maxCards" min="3" max="33" value="${d.maxCards}"></label>
+      <label class="f sonly">Cards on board (N)<input type="number" id="boardSize" min="3" max="30" value="${d.boardSize}"></label>
+    </div>
+    <div class="feats" style="margin-top:10px">
+      <label class="c"><input type="checkbox" id="practice" ${d.practice?'checked':''}>Practice block (always with feedback)</label>
+      <label class="c"><input type="checkbox" id="feedback" ${d.feedback?'checked':''}>Feedback in test blocks</label>
+      <label class="c sonly"><input type="checkbox" id="exactlyOne" ${d.exactlyOne?'checked':''}>Exactly one set per board</label>
+      <label class="c"><input type="checkbox" id="dlBlocks" ${d.dlBlocks?'checked':''}>Download CSV after every block</label>
+    </div>
+    <div id="setupMsg"></div>
+    <div class="row"><button class="btn" id="startBtn" type="button">Start</button>
+      ${backups.length?`<button class="btn sec" id="recBtn" type="button">Download last backup (${backups.length} saved)</button>`:''}</div>
+  </div>`;
+  $('#mode').value = d.mode; $('#sampling').value = d.sampling;
+  const refresh = () => {
+    const V = +$('#V').value, Ssel = $('#S'), prev = +Ssel.value || d.S;
+    Ssel.innerHTML = range(V-2).map(i=>i+3).map(s=>`<option ${s==Math.min(prev,V)?'selected':''}>${s}</option>`).join('');
+    const mode = $('#mode').value;
+    document.querySelectorAll('.vonly').forEach(e=>e.style.display = (mode==='verify'||mode==='reveal')?'':'none');
+    document.querySelectorAll('.donly').forEach(e=>e.style.display = mode==='draw'?'':'none');
+    document.querySelectorAll('.sonly').forEach(e=>e.style.display = mode==='search'?'':'none');
+    $('#trialsLab').textContent = ({verify:'Trials', reveal:'Trials', search:'Boards', draw:'Rounds'})[mode] + ' per block';
+    const D = activeFeats().length, S = +Ssel.value;
+    $('#spaceInfo').textContent = D ? `${D} feature${D>1?'s':''} × ${V} values → ${Math.pow(V,D).toLocaleString()} distinct cards. Classic Set = Number, Shape, Colour, Fill with V=S=3.` : 'Select at least one feature.';
+  };
+  const activeFeats = () => [...document.querySelectorAll('#feats input:checked')].map(i=>i.value);
+  $('#mode').onchange = () => { const m = MODE_DEF[$('#mode').value]; for (const k in m) $('#'+k).value = m[k]; if (!m.sampling) $('#sampling').value = 'balanced'; refresh() };
+  $('#V').onchange = refresh; $('#feats').onchange = refresh; $('#S').onchange = refresh;
+  refresh();
+  if (backups.length) $('#recBtn').onclick = () => { const b = backups[0]; download(b.name, toCSV(b.rows)) };
+  $('#startBtn').onclick = () => {
+    const msg = $('#setupMsg'); msg.className = 'err';
+    const g = id => $('#'+id);
+    const s = {
+      pid: g('pid').value.trim(), mode: g('mode').value, features: activeFeats(), V: +g('V').value, S: +g('S').value,
+      blocks: Math.max(1, +g('blocks').value|0), trials: Math.max(1, +g('trials').value|0), practice: g('practice').checked,
+      nPractice: Math.max(1, +g('nPractice').value|0), feedback: g('feedback').checked, pSetList: String(g('pSet').value).split(/[,;\s]+/).filter(x=>x!=='').map(Number), sampling: g('sampling').value, maxCards: Math.max(3, +g('maxCards').value|0),
+      fixationMs: Math.max(0, +g('fixationMs').value), itiMs: Math.max(0, +g('itiMs').value), timeoutMs: Math.max(1, +g('timeoutS').value)*1000,
+      boardSize: Math.max(3, +g('boardSize').value|0), exactlyOne: g('exactlyOne').checked, dlBlocks: g('dlBlocks').checked,
+      seed: g('seed').value.trim() === '' ? (Math.random()*2**31)>>>0 : (+g('seed').value>>>0),
+    };
+    if (!s.pid) { msg.textContent = 'Please enter a participant ID.'; return }
+    if (!s.features.length) { msg.textContent = 'Select at least one feature.'; return }
+    if (!s.pSetList.length || s.pSetList.some(v => !(v>=0 && v<=1))) { msg.textContent = 'Proportion of set trials must be a number (or list of numbers) between 0 and 1.'; return }
+    s.pSet = s.pSetList[0];
+    const err = initSession(s);
+    if (err) { msg.textContent = err; return }
+    msg.textContent = '';
+    runSession();
+  };
+}
+
+/* ---------------- Session state ---------------- */
+let S = null; // session settings + state
+let rows = [];
+const nowISO = () => new Date().toISOString();
+function stampOf(d){const p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`}
+
+function initSession(s){
+  rng = mulberry32(s.seed);
+  CTX = {D:s.features.length, V:s.V, S:s.S, active:s.features, N:s.boardSize, exactlyOne:s.exactlyOne, maxCards:s.maxCards};
+  const deck = Math.pow(s.V, CTX.D);
+  CTX.setLevels = feasibleLevels('set');
+  CTX.nonLevels = feasibleLevels('nonset');
+  if (!CTX.setLevels.length) return 'No sets are possible with these settings.';
+  if ((s.mode==='verify'||s.mode==='reveal') && s.pSetList.some(v=>v<1) && !CTX.nonLevels.length) return `With ${CTX.D} feature(s) every group of ${s.S} distinct cards is a set — add a feature or set the proportion of set trials to 1.`;
+  if (s.mode==='search'){
+    if (s.boardSize > deck) return `Board size ${s.boardSize} exceeds the deck (${deck} cards).`;
+    if (s.boardSize < s.S) return 'Board must hold at least one set.';
+    for (const k of CTX.setLevels) if (!makeBoard(k)) return `Could not build a board of ${s.boardSize} cards ${s.exactlyOne?'with exactly one set ':''}(nDiff=${k}). Use a smaller board, more features, or untick "exactly one set".`;
+  }
+  if (s.mode==='draw'){
+    if (s.maxCards > deck) return `Max cards (${s.maxCards}) exceeds the deck (${deck} cards).`;
+    if (s.maxCards < s.S) return `Max cards must be at least ${s.S}.`;
+  }
+  rng = mulberry32(s.seed); // regenerate deterministically from the seed
+  const start = new Date();
+  S = {...s, D:CTX.D, deck, sessionId: stampOf(start)+'-'+Math.random().toString(36).slice(2,6), startISO: start.toISOString(), stamp: stampOf(start),
+       frameMs: 16.7, globalTrial: 0, totalTrials: (s.practice?s.nPractice:0) + s.blocks*s.trials};
+  const mk = (n, pSet) => s.mode==='search' ? buildSearchBlock(n) : s.mode==='draw' ? buildDrawBlock(n) : buildVerifyBlock(n, pSet, s.sampling);
+  const usesP = s.mode==='verify' || s.mode==='reveal';
+  S.plan = [];
+  if (s.practice) S.plan.push({phase:'practice', block:0, pSet: usesP ? s.pSetList[0] : '', trials: mk(s.nPractice, s.pSetList[0])});
+  for (let b=1; b<=s.blocks; b++){ const p = s.pSetList[(b-1) % s.pSetList.length]; S.plan.push({phase:'test', block:b, pSet: usesP ? p : '', trials: mk(s.trials, p)}) }
+  rows = [];
+  return null;
+}
+function sessionCols(){
+  return {pid:S.pid, sessionId:S.sessionId, task:TASK, version:VERSION, mode:S.mode, nFeatures:S.D, nValues:S.V, setSize:S.S,
+    features:S.features.join('|'), deckSize:S.deck, nBlocks:S.blocks, trialsPerBlock:S.trials, practiceOn:+S.practice, nPractice:S.practice?S.nPractice:0,
+    feedbackOn:+S.feedback, pSetList:(S.mode==='verify'||S.mode==='reveal')?S.pSetList.join('|'):'', sampling:(S.mode==='verify'||S.mode==='reveal')?S.sampling:'random', maxCards:S.mode==='draw'?S.maxCards:'', fixationMs:S.fixationMs, itiMs:S.itiMs, timeoutMs:S.timeoutMs,
+    boardSize:S.mode==='search'?S.boardSize:'', exactlyOne:S.mode==='search'?+S.exactlyOne:'', seed:S.seed, sessionStart:S.startISO,
+    userAgent:navigator.userAgent, screenW:screen.width, screenH:screen.height, viewportW:innerWidth, viewportH:innerHeight,
+    touchCapable:+isTouch, frameMs:+S.frameMs.toFixed(2)};
+}
+const COLS = ['pid','sessionId','task','version','mode','nFeatures','nValues','setSize','features','deckSize','nBlocks','trialsPerBlock','practiceOn','nPractice','feedbackOn','pSetList','sampling','maxCards','fixationMs','itiMs','timeoutMs','boardSize','exactlyOne','seed','sessionStart','userAgent','screenW','screenH','viewportW','viewportH','touchCapable','frameMs',
+  'phase','block','pSet','trialInBlock','trialGlobal','restartCount','pauseMsTotal','interrupted','trialType','level','rowType','attempt',
+  'fixOnset','intendedOnset','renderFrame','actualOnset','onsetError',
+  'cards','cardCodes','isSet','nSame','nDiff','nBroken','sameFeatures','diffFeatures','brokenFeatures',
+  'response','correct','rt','inputType','responseTime','timedOut',
+  'nRevealed','revealOrder','revealTimes','revealShownTimes','revealInputs','determinedAt','decidedWhenDetermined','rtAfterLast','setAvailableAt','extraDraws','nSetsAvailable','availableLevels',
+  'selected','selectedCodes','selIsSet','selNDiff','selBrokenFeatures','tapTimes','tapInputs','targetPositions','nSetsOnBoard','found','wrongBefore','timeToFind','clockISO'];
+
+/* ---------------- CSV / saving ---------------- */
+function toCSV(rs){
+  const esc = v => { if (v===undefined||v===null) return ''; const s = String(v); return /[",\n\r]/.test(s) ? '"'+s.replace(/"/g,'""')+'"' : s };
+  return COLS.join(',') + '\n' + rs.map(r => COLS.map(c=>esc(r[c])).join(',')).join('\n') + '\n';
+}
+function download(name, text){
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], {type:'text/csv;charset=utf-8'}));
+  a.download = name; document.body.appendChild(a); a.click();
+  setTimeout(()=>{URL.revokeObjectURL(a.href); a.remove()}, 1500);
+}
+const fileBase = () => `${S.pid}_${TASK}-${S.mode}_${S.stamp}`;
+function backup(){
+  try {
+    localStorage.setItem('settask_backup_'+S.sessionId, JSON.stringify({name:fileBase()+'_BACKUP.csv', t:Date.now(), rows}));
+    localStorage.setItem('settask_last', S.sessionId);
+  } catch(e) { console.warn('backup failed', e) }
+}
+function listBackups(){
+  const out = [];
+  try { for (let i=0;i<localStorage.length;i++){ const k = localStorage.key(i); if (k.startsWith('settask_backup_')) out.push(JSON.parse(localStorage.getItem(k))) } } catch(e){}
+  return out.sort((a,b)=>b.t-a.t);
+}
+function commit(r){ rows.push(r); backup() }
+
+/* ---------------- Timing helpers ---------------- */
+const nextFrame = () => new Promise(r => requestAnimationFrame(r));
+async function measureFrame(){
+  const ts = []; let last = await nextFrame();
+  for (let i=0;i<30;i++){ const t = await nextFrame(); ts.push(t-last); last = t }
+  ts.sort((a,b)=>a-b); return ts[ts.length>>1] || 16.7;
+}
+// Abort tokens: pausing aborts the running trial; ending aborts everything.
+function makeToken(){
+  let rej; const t = {aborted:null};
+  t.promise = new Promise((_,r)=>rej=r); t.promise.catch(()=>{});
+  t.abort = why => { if (!t.aborted){ t.aborted = why; rej(why) } };
+  t.wait = p => Promise.race([p, t.promise]);
+  return t;
+}
+let sessionToken = makeToken(), trialToken = null;
+const sleep = (ms, tok) => tok.wait(new Promise(r => setTimeout(r, ms)));
+// render on the first frame at/after the intended time; actual onset = next frame timestamp
+async function presentAt(intended, render, tok){
+  for (;;){
+    const t = await tok.wait(nextFrame());
+    if (t + S.frameMs >= intended - S.frameMs/2){ /* the frame drawn now is presented ~1 frame later */ render(); const t2 = await tok.wait(nextFrame()); return {renderFrame:t, actualOnset:t2} }
+  }
+}
+
+/* ---------------- Input ---------------- */
+let handler = null; // function(ev) set by the running trial / screen
+addEventListener('keydown', e => {
+  if (e.repeat) return;
+  const k = e.key.toLowerCase();
+  if (k==='p' && S && S.running && !overlay.classList.contains('confirm')) { e.preventDefault(); togglePause('key'); return }
+  if (overlay.classList.contains('on')) return;
+  if (handler) handler({kind:'key', key:k, t:e.timeStamp, input:'key', e});
+});
+function tapHandler(elem, payload){
+  elem.addEventListener('pointerdown', e => {
+    if (e.button && e.button !== 0) return;
+    e.preventDefault();
+    if (overlay.classList.contains('on')) return;
+    if (handler) handler({kind:'tap', ...payload(e), t:e.timeStamp, input:e.pointerType || 'mouse', e});
+  });
+}
+
+/* ---------------- HUD, pause, end ---------------- */
+function updateHUD(phase, block, tib, nInBlock){
+  const lab = phase==='practice' ? 'Practice' : `Block ${block}/${S.blocks}`;
+  $('#counter').textContent = `${lab} · ${({verify:'Trial',reveal:'Trial',search:'Board',draw:'Round'})[S.mode]} ${tib}/${nInBlock}`;
+  $('#prog>div').style.width = (100*(S.globalTrial-1)/S.totalTrials).toFixed(1)+'%';
+}
+let paused = false, pauseStart = 0, resumeWaiters = [];
+function togglePause(src){ paused ? resume() : pause(src) }
+function pause(reason){
+  if (paused || !S || !S.running) return;
+  paused = true; pauseStart = performance.now();
+  S.pauseLog = S.pauseLog || []; S.pauseLog.push({reason, t:pauseStart});
+  if (trialToken) trialToken.abort('paused');
+  overlay.className = 'on';
+  overlay.innerHTML = `<div class="panel"><h1>Paused</h1><p class="muted">${reason==='hidden'?'The page was hidden, so the task paused. ':''}The current trial will restart when you resume.</p><button class="btn" id="resumeBtn" type="button">Resume <span class="keyhint">(P)</span></button></div>`;
+  $('#resumeBtn').onclick = resume;
+}
+function resume(){
+  if (!paused) return;
+  paused = false; const dur = performance.now() - pauseStart;
+  overlay.className = ''; overlay.innerHTML = '';
+  const w = resumeWaiters; resumeWaiters = []; w.forEach(f => f(dur));
+}
+const waitResume = () => paused ? new Promise(r => resumeWaiters.push(r)) : Promise.resolve(0);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') pause('hidden') });
+$('#pauseBtn').addEventListener('click', () => togglePause('button'));
+$('#endBtn').addEventListener('click', () => {
+  const wasPaused = paused;
+  if (!paused) pause('end-dialog');
+  overlay.className = 'on confirm';
+  overlay.innerHTML = `<div class="panel"><h1>End session?</h1><p class="muted">Data collected so far will be saved and downloaded.</p><div class="row" style="justify-content:center"><button class="btn sec" id="cancelEnd" type="button">Cancel</button><button class="btn" style="background:var(--bad)" id="confirmEnd" type="button">End session</button></div></div>`;
+  $('#cancelEnd').onclick = () => { if (wasPaused) { overlay.className=''; paused=false; pause('button') } else resume() };
+  $('#confirmEnd').onclick = () => { overlay.className=''; overlay.innerHTML=''; sessionToken.abort('ended'); if (trialToken) trialToken.abort('ended'); resume() };
+});
+
+/* ---------------- Screens ---------------- */
+function bigButtons(spec){ // spec: [{cls,label,key,val}]
+  bar.innerHTML = ''; bar.classList.add('on');
+  return spec.map(s => {
+    const b = document.createElement('button'); b.type='button'; b.className = 'big '+s.cls;
+    b.innerHTML = `${s.label}<small class="keyhint">key ${s.key}</small>`;
+    tapHandler(b, () => ({val:s.val})); bar.appendChild(b); return b;
+  });
+}
+function waitContinue(btnId){
+  return sessionToken.wait(new Promise(res => {
+    handler = ev => { if (ev.kind==='key' && (ev.key===' '||ev.key==='enter')) { handler=null; res() } };
+    $('#'+btnId).addEventListener('click', () => { handler=null; res() });
+  }));
+}
+function ruleExamples(){
+  const ok = makeGroup('set', Math.min(2, CTX.D)) || makeGroup('set',1);
+  const bad = CTX.nonLevels.length ? makeGroup('nonset', 1) : null;
+  const desc = cards => { const a = analyse(cards), n = k => FBYKEY[k].label.toLowerCase();
+    return [a.same.length?`same ${a.same.map(n).join(', ')}`:'', a.diff.length?`all-different ${a.diff.map(n).join(', ')}`:'', a.broken.length?`<b>${a.broken.map(n).join(', ')} breaks the rule</b>`:''].filter(Boolean).join('; ') };
+  return {ok, bad, desc};
+}
+async function instructions(){
+  hud.classList.remove('on'); bar.classList.remove('on'); stage.classList.add('scroll');
+  const fl = CTX.active.map(k => `<li><b>${FBYKEY[k].label}</b>: ${FBYKEY[k].names(CTX.V).join(', ')}</li>`).join('');
+  const {ok, bad, desc} = ruleExamples();
+  const how = S.mode==='reveal'
+    ? `<p>On each trial <b>${S.S} cards</b> are dealt <b>face down</b>. ${isTouch?'Tap':'Press <kbd>Space</kbd> or click'} <b>Draw card</b> to turn the next one over. Turned cards stay face up.</p>
+       <p>Decide whether the ${S.S} cards form a set. You can answer <b>at any point</b>, after drawing as many or as few cards as you like: ${isTouch?'tap <b>Not a set</b> or <b>Set</b>':'press <kbd>F</kbd> for <b>Not a set</b> or <kbd>J</kbd> for <b>Set</b>'}. Try to be both accurate and quick. You have ${S.timeoutMs/1000} s per trial.</p>`
+    : S.mode==='draw'
+    ? `<p>Each round starts with an empty table. ${isTouch?'Tap':'Press <kbd>Space</kbd> or click'} <b>Draw card</b> to deal cards from the deck one at a time (up to ${S.maxCards}). Cards stay on the table.</p>
+       <p>As soon as you see a set of ${S.S} cards on the table, ${isTouch?'tap them':'select them (click, or press the key shown on each card)'}. They are checked automatically, and a correct set ends the round. ${isTouch?'Tap':'Click'} a selected card again to deselect it${isTouch?'':', or press <kbd>Esc</kbd> to clear'}. Try to find a set with as few cards — and as quickly — as you can. If all ${S.maxCards} cards are out and you see no set, ${isTouch?'tap':'press <kbd>Enter</kbd> or click'} <b>No set</b>. You have ${S.timeoutMs/1000} s per round.</p>`
+    : S.mode==='verify'
+    ? `<p>On each trial you will see <b>${S.S} cards</b>. Decide as quickly and accurately as you can whether they form a set.</p>
+       <p>${isTouch?'Tap <b>Not a set</b> or <b>Set</b>.':'Press <kbd>F</kbd> for <b>Not a set</b> and <kbd>J</kbd> for <b>Set</b> (or click the buttons).'} You have ${S.timeoutMs/1000} s per trial.</p>`
+    : `<p>On each trial you will see a board of <b>${S.boardSize} cards</b>. ${S.exactlyOne?`Exactly one group of ${S.S} cards is a set.`:`At least one group of ${S.S} cards is a set.`} Find it as quickly as you can.</p>
+       <p>${isTouch?'Tap':'Click (or press the key shown on)'} ${S.S} cards to select them; tap a selected card again to deselect${isTouch?'':', <kbd>Esc</kbd> clears'}. When ${S.S} cards are selected they are checked automatically. You have ${S.timeoutMs/1000} s per board.</p>`;
+  stage.innerHTML = `<div class="panel"><h1>Instructions</h1>
+    <p>Each card varies in <b>${CTX.D} feature${CTX.D>1?'s':''}</b>, each with ${CTX.V} possible values:</p><ul>${fl}</ul>
+    <p>A <b>set</b> is a group of ${S.S} cards where, <b>for every feature</b>, the cards are either <b>all the same</b> or <b>all different</b>.</p>
+    <div class="examples"><div class="ex"><b style="color:var(--ok)">✓ A set</b><div class="muted">${desc(ok)}</div><div id="exOk"></div></div>
+    ${bad?`<div class="ex"><b style="color:var(--bad)">✗ Not a set</b><div class="muted">${desc(bad)}</div><div id="exBad"></div></div>`:''}</div>
+    ${how}
+    <p class="muted">You can pause at any time with ${isTouch?'the Pause button':'<kbd>P</kbd> or the Pause button'}.</p>
+    <div class="row"><button class="btn" id="goBtn" type="button">${S.practice?'Start practice':'Start'}</button></div></div>`;
+  $('#exOk').appendChild(cardsGrid(ok));
+  if (bad) $('#exBad').appendChild(cardsGrid(bad));
+  await waitContinue('goBtn');
+}
+async function breakScreen(b){
+  hud.classList.add('on'); bar.classList.remove('on'); stage.classList.add('scroll');
+  const br = rows.filter(r => r.phase==='test' && r.block===b && (r.rowType==='trial' || r.rowType==='board'));
+  const acc = (S.mode==='verify'||S.mode==='reveal') ? mean(br.map(r=>r.correct)) : mean(br.map(r=>r.found));
+  stage.innerHTML = `<div class="panel" style="text-align:center"><h1>Block ${b} of ${S.blocks} done</h1>
+    <p>${(S.mode==='verify'||S.mode==='reveal')?'Accuracy':'Sets found'}: <b>${isFinite(acc)?Math.round(acc*100)+'%':'–'}</b></p>
+    <p class="muted">Take a short break. ${S.dlBlocks?'This block\'s data file has been downloaded.':''}</p>
+    <div class="row" style="justify-content:center"><button class="btn sec" id="redl" type="button">Download block ${b} again</button><button class="btn" id="contBtn" type="button">Continue <span class="keyhint">(space)</span></button></div></div>`;
+  $('#redl').onclick = () => saveBlock('test', b, true);
+  await waitContinue('contBtn');
+}
+function saveBlock(phase, block, force){
+  if (!S.dlBlocks && !force) return;
+  const rs = rows.filter(r => r.phase===phase && r.block===block);
+  download(`${fileBase()}_${phase==='practice'?'practice':'block'+block}.csv`, toCSV(rs));
+}
+function feedback(cls, html){ const f = $('#fb'); if (f){ f.className = cls; f.innerHTML = html } }
+
+/* ---------------- Trials ---------------- */
+function baseRow(blk, tr, tib){
+  return {...sessionCols(), phase:blk.phase, block:blk.block, pSet:blk.pSet, trialInBlock:tib, trialGlobal:S.globalTrial, restartCount:tr.restarts||0,
+    pauseMsTotal:Math.round(tr.pauseMs||0), interrupted:0, trialType:tr.type, level:tr.level};
+}
+function groupCols(cards){
+  const a = analyse(cards);
+  return {cards:cards.map(label).join(';'), cardCodes:cards.map(code).join(';'), isSet:+a.isSet, nSame:a.same.length, nDiff:a.diff.length,
+    nBroken:a.broken.length, sameFeatures:a.same.join('|'), diffFeatures:a.diff.join('|'), brokenFeatures:a.broken.join('|')};
+}
+async function fixation(tok){
+  stage.classList.remove('scroll');
+  stage.innerHTML = '<div id="fb"></div>';
+  await sleep(S.itiMs, tok);
+  const {actualOnset} = await presentAt(0, () => { stage.innerHTML = '<div id="fb"></div><div class="fix">+</div>' }, tok);
+  return actualOnset;
+}
+async function verifyTrial(blk, tr, tib, tok){
+  const fb = blk.phase==='practice' || S.feedback;
+  const [noB, yesB] = bigButtons([{cls:'no',label:'Not a set',key:'F',val:'nonset'},{cls:'yes',label:'Set',key:'J',val:'set'}]);
+  noB.disabled = yesB.disabled = true;
+  const fixOnset = await fixation(tok);
+  const intended = fixOnset + S.fixationMs;
+  let grid;
+  const on = await presentAt(intended, () => { stage.innerHTML = '<div id="fb"></div>'; grid = cardsGrid(tr.cards); stage.appendChild(grid); currentGrid = grid; fitGrid(grid, tr.cards.length, true) }, tok);
+  noB.disabled = yesB.disabled = false;
+  window.SETTASK.current = {mode:'verify', isSet: analyse(tr.cards).isSet, onset:on.actualOnset, level:tr.level, type:tr.type};
+  const resp = await tok.wait(new Promise(res => {
+    const to = setTimeout(() => { handler=null; res(null) }, Math.max(0, S.timeoutMs - (performance.now()-on.actualOnset)));
+    handler = ev => {
+      let val = null;
+      if (ev.kind==='key') val = ev.key==='f' ? 'nonset' : ev.key==='j' ? 'set' : null; else val = ev.val;
+      if (!val || ev.t < on.actualOnset) return;
+      clearTimeout(to); handler = null; res({val, t:ev.t, input:ev.input});
+    };
+    tok.promise.catch(() => { clearTimeout(to); handler = null });
+  }));
+  noB.disabled = yesB.disabled = true;
+  const truth = analyse(tr.cards).isSet ? 'set' : 'nonset';
+  const r = {...baseRow(blk, tr, tib), rowType:'trial', attempt:'', fixOnset:+fixOnset.toFixed(2), intendedOnset:+intended.toFixed(2),
+    renderFrame:+on.renderFrame.toFixed(2), actualOnset:+on.actualOnset.toFixed(2), onsetError:+(on.actualOnset-intended).toFixed(2),
+    ...groupCols(tr.cards), response: resp?resp.val:'none', correct: resp ? +(resp.val===truth) : 0,
+    rt: resp ? +(resp.t-on.actualOnset).toFixed(2) : '', inputType: resp?resp.input:'', responseTime: resp?+resp.t.toFixed(2):'', timedOut:+!resp, clockISO:nowISO()};
+  commit(r); tr.done = true;
+  if (fb){
+    const a = analyse(tr.cards);
+    const why = a.isSet ? '' : ` — ${a.broken.map(k=>FBYKEY[k].label.toLowerCase()).join(', ')} ${a.broken.length>1?'break':'breaks'} the rule`;
+    if (!resp) feedback('bad', `Too slow · it was ${truth==='set'?'a set':'not a set'+why}`);
+    else if (r.correct) feedback('ok', 'Correct');
+    else feedback('bad', `Wrong · it was ${truth==='set'?'a set':'not a set'+why}`);
+    await sleep(r.correct ? 500 : 1400, tok);
+  }
+  return r;
+}
+// number of revealed cards (in reveal order) at which the answer became logically certain:
+// all S cards shown, or a feature already broken (neither all-same nor all-different) among those shown.
+function determinedAt(cards, order){
+  for (let r=1; r<=order.length; r++){
+    if (r===CTX.S || analyse(order.slice(0,r).map(i=>cards[i])).broken.length) return r;
+  }
+  return '';
+}
+async function revealTrial(blk, tr, tib, tok){
+  const fb = blk.phase==='practice' || S.feedback, n = tr.cards.length;
+  const [noB, drawB, yesB] = bigButtons([{cls:'no',label:'Not a set',key:'F',val:'nonset'},{cls:'draw',label:'Draw card',key:'Space',val:'draw'},{cls:'yes',label:'Set',key:'J',val:'set'}]);
+  const btns = [noB, drawB, yesB]; btns.forEach(b => b.disabled = true);
+  const fixOnset = await fixation(tok);
+  const intended = fixOnset + S.fixationMs;
+  let grid;
+  const on = await presentAt(intended, () => {
+    stage.innerHTML = '<div id="fb"></div>';
+    grid = document.createElement('div'); grid.className = 'cards';
+    for (let i=0;i<n;i++){ const d = document.createElement('div'); d.className = 'card back'; d.dataset.i = i; d.innerHTML = backSVG(); grid.appendChild(d) }
+    stage.appendChild(grid); currentGrid = grid; fitGrid(grid, n, true);
+  }, tok);
+  btns.forEach(b => b.disabled = false);
+  let drawn = 0;
+  window.SETTASK.current = {mode:'reveal', isSet: analyse(tr.cards).isSet, onset:on.actualOnset, level:tr.level, type:tr.type, n, drawn:()=>drawn};
+  const tReq = [], tShown = [], inputs = [];
+  const flip = i => { const d = grid.children[i]; d.classList.remove('back'); d.innerHTML = cardSVG(tr.cards[i]) };
+  const resp = await tok.wait(new Promise(res => {
+    const to = setTimeout(() => { handler=null; res(null) }, Math.max(0, S.timeoutMs - (performance.now()-on.actualOnset)));
+    tok.promise.catch(() => { clearTimeout(to); handler = null });
+    handler = ev => {
+      if (ev.t < on.actualOnset) return;
+      let val = null;
+      if (ev.kind==='key') val = ev.key==='f' ? 'nonset' : ev.key==='j' ? 'set' : ev.key===' ' ? 'draw' : null; else val = ev.val;
+      if (ev.kind==='key' && ev.key===' ') ev.e.preventDefault();
+      if (val==='draw'){
+        if (drawn >= n) return;
+        const i = drawn++; tReq.push(ev.t); inputs.push(ev.input);
+        const slot = tShown.length; tShown.push(NaN);
+        flip(i); requestAnimationFrame(() => requestAnimationFrame(t => { tShown[slot] = t }));  // same convention as actualOnset
+        if (drawn >= n) drawB.disabled = true;
+        return;
+      }
+      if (val){ clearTimeout(to); handler = null; res({val, t:ev.t, input:ev.input}) }
+    };
+  }));
+  btns.forEach(b => b.disabled = true);
+  const order = range(drawn);
+  const truth = analyse(tr.cards).isSet ? 'set' : 'nonset';
+  const det = determinedAt(tr.cards, order);
+  const rel = a => a.map(t => isFinite(t) ? (t-on.actualOnset).toFixed(1) : '').join('|');
+  const lastShown = drawn ? tShown[drawn-1] : NaN;
+  const r = {...baseRow(blk, tr, tib), rowType:'trial', attempt:'', fixOnset:+fixOnset.toFixed(2), intendedOnset:+intended.toFixed(2),
+    renderFrame:+on.renderFrame.toFixed(2), actualOnset:+on.actualOnset.toFixed(2), onsetError:+(on.actualOnset-intended).toFixed(2),
+    ...groupCols(tr.cards), response: resp?resp.val:'none', correct: resp ? +(resp.val===truth) : 0,
+    rt: resp ? +(resp.t-on.actualOnset).toFixed(2) : '', inputType: resp?resp.input:'', responseTime: resp?+resp.t.toFixed(2):'', timedOut:+!resp,
+    nRevealed:drawn, revealOrder:order.join('|'), revealTimes:rel(tReq), revealShownTimes:rel(tShown), revealInputs:inputs.join('|'),
+    determinedAt:det, decidedWhenDetermined: det!=='' && drawn>=det ? 1 : 0,
+    rtAfterLast: resp && isFinite(lastShown) ? +(resp.t-lastShown).toFixed(2) : '', clockISO:nowISO()};
+  commit(r); tr.done = true;
+  if (fb){
+    for (let i=drawn;i<n;i++){ flip(i); grid.children[i].style.opacity = .7 }
+    const a = analyse(tr.cards);
+    const why = a.isSet ? '' : ` — ${a.broken.map(k=>FBYKEY[k].label.toLowerCase()).join(', ')} ${a.broken.length>1?'break':'breaks'} the rule`;
+    if (!resp) feedback('bad', `Too slow · it was ${truth==='set'?'a set':'not a set'+why}`);
+    else if (r.correct) feedback('ok', 'Correct');
+    else feedback('bad', `Wrong · it was ${truth==='set'?'a set':'not a set'+why}`);
+    await sleep(r.correct ? 900 : 1600, tok);
+  }
+  return r;
+}
+async function drawTrial(blk, tr, tib, tok){
+  const fb = blk.phase==='practice' || S.feedback, M = tr.seq.length;
+  const [drawB, clrB, noneB] = bigButtons([{cls:'draw',label:'Draw card',key:'Space',val:'draw'},{cls:'clear',label:'Clear',key:'Esc',val:'clear'},{cls:'no',label:'No set',key:'Enter',val:'noset'}]);
+  const btns = [drawB, clrB, noneB]; btns.forEach(b => b.disabled = true);
+  const fixOnset = await fixation(tok);
+  const intended = fixOnset + S.fixationMs;
+  let grid;
+  const on = await presentAt(intended, () => {
+    stage.innerHTML = '<div id="fb"></div>';
+    grid = document.createElement('div'); grid.className = 'cards';
+    for (let i=0;i<M;i++){ const d = document.createElement('div'); d.className = 'card slot'; d.dataset.i = i; d.innerHTML = '<svg viewBox="0 0 130 100"></svg>'; grid.appendChild(d); tapHandler(d, () => ({card:i})) }
+    stage.appendChild(grid); currentGrid = grid; fitGrid(grid, M);
+  }, tok);
+  drawB.disabled = clrB.disabled = false;
+  let drawn = 0, sel = [], taps = [], attempt = 0, wrong = 0;
+  const tReq = [], tShown = [], inputs = [];
+  window.SETTASK.current = {mode:'draw', onset:on.actualOnset, n:M, level:tr.level, drawn:()=>drawn, sets:()=>setsAmong(tr.seq.slice(0,drawn)), setAvailableAt:tr.setAvailableAt};
+  tr.committed = [];
+  const rel = a => a.map(t => isFinite(t) ? (t-on.actualOnset).toFixed(1) : '').join('|');
+  const paint = () => [...grid.children].forEach((c,i) => c.classList.toggle('sel', sel.includes(i)));
+  const availNow = () => setsAmong(tr.seq.slice(0, drawn));
+  const base = () => ({...baseRow(blk, tr, tib), fixOnset:+fixOnset.toFixed(2), intendedOnset:+intended.toFixed(2), renderFrame:+on.renderFrame.toFixed(2),
+    actualOnset:+on.actualOnset.toFixed(2), onsetError:+(on.actualOnset-intended).toFixed(2), setAvailableAt:tr.setAvailableAt,
+    nRevealed:drawn, revealTimes:rel(tReq), revealShownTimes:rel(tShown), revealInputs:inputs.join('|'),
+    cards:tr.seq.slice(0,drawn).map(label).join(';'), cardCodes:tr.seq.slice(0,drawn).map(code).join(';'), clockISO:nowISO()});
+  const avCols = () => { const av = availNow(); return {nSetsAvailable:av.length, availableLevels:av.map(cb=>analyse(cb.map(i=>tr.seq[i])).diff.length).join('|')} };
+  const result = await tok.wait(new Promise(res => {
+    const to = setTimeout(() => { handler=null; res({kind:'timeout'}) }, Math.max(0, S.timeoutMs - (performance.now()-on.actualOnset)));
+    tok.promise.catch(() => { clearTimeout(to); handler = null });
+    let lock = false;
+    handler = ev => {
+      if (lock || ev.t < on.actualOnset) return;
+      let val = null, i = null;
+      if (ev.kind==='key'){
+        if (ev.key===' '){ ev.e.preventDefault(); val = 'draw' }
+        else if (ev.key==='escape' || ev.key==='backspace') val = 'clear';
+        else if (ev.key==='enter') val = 'noset';
+        else { i = KEYS.indexOf(ev.key); if (i<0 || i>=drawn) return }
+      } else if (ev.val) val = ev.val; else i = ev.card;
+      if (val==='draw'){
+        if (drawn >= M) return;
+        const k = drawn++; tReq.push(ev.t); inputs.push(ev.input);
+        const slot = tShown.length; tShown.push(NaN);
+        const d = grid.children[k]; d.classList.remove('slot'); d.classList.add('tap');
+        d.innerHTML = cardSVG(tr.seq[k]) + (KEYS[k] ? `<span class="key">${KEYS[k].toUpperCase()}</span>` : '');
+        requestAnimationFrame(() => requestAnimationFrame(t => { tShown[slot] = t }));
+        if (drawn >= M){ drawB.disabled = true; noneB.disabled = false }
+        return;
+      }
+      if (val==='clear'){ sel = []; taps.push(['clear', ev.t, ev.input]); paint(); return }
+      if (val==='noset'){ if (drawn < M) return; clearTimeout(to); handler = null; res({kind:'noset', t:ev.t, input:ev.input}); return }
+      if (i===null || i>=drawn) return;
+      taps.push([i, ev.t, ev.input]);
+      if (sel.includes(i)) sel = sel.filter(x => x!==i); else sel.push(i);
+      paint();
+      if (sel.length === S.S){
+        attempt++;
+        const cards = sel.map(j=>tr.seq[j]), a = analyse(cards);
+        const lastShown = tShown[drawn-1];
+        const r = {...base(), ...avCols(), trialType:'draw', rowType:'selection', attempt, selected:sel.join('|'), selectedCodes:cards.map(code).join(';'), selIsSet:+a.isSet,
+          selNDiff:a.diff.length, selBrokenFeatures:a.broken.join('|'), response:a.isSet?'set':'nonset', correct:+a.isSet,
+          rt:+(ev.t-on.actualOnset).toFixed(2), inputType:ev.input, responseTime:+ev.t.toFixed(2), timedOut:0,
+          tapTimes:taps.map(x=>(x[1]-on.actualOnset).toFixed(1)).join('|'), tapInputs:taps.map(x=>x[0]==='clear'?'clear:'+x[2]:x[2]).join('|'),
+          found:+a.isSet, wrongBefore:wrong, timeToFind:a.isSet?+(ev.t-on.actualOnset).toFixed(2):'',
+          extraDraws: a.isSet && tr.setAvailableAt!=='' ? drawn - tr.setAvailableAt : '', rtAfterLast: isFinite(lastShown) ? +(ev.t-lastShown).toFixed(2) : ''};
+        commit(r); tr.committed.push(r); taps = [];
+        if (a.isSet){ clearTimeout(to); handler = null; res({kind:'found', r, sel:sel.slice()}); return }
+        wrong++;
+        if (fb) feedback('bad', `Not a set — ${a.broken.map(k=>FBYKEY[k].label.toLowerCase()).join(', ')} ${a.broken.length>1?'break':'breaks'} the rule`);
+        lock = true;
+        setTimeout(() => { sel = []; paint(); lock = false; const f=$('#fb'); if (f && f.className==='bad') f.className=''; }, fb ? 450 : 150);
+      }
+    };
+  }));
+  btns.forEach(b => b.disabled = true);
+  const found = result.kind==='found', av = availNow();
+  const noneCorrect = result.kind==='noset' && av.length===0;
+  const t = result.t ?? (result.r && result.r.responseTime);
+  const sum = {...base(), ...avCols(), trialType:'draw', rowType:'board', attempt,
+    response: found ? 'set' : result.kind==='noset' ? 'noset' : 'none', correct: +(found || noneCorrect),
+    rt: found ? result.r.rt : result.kind==='noset' ? +(result.t-on.actualOnset).toFixed(2) : '', inputType: found ? result.r.inputType : result.kind==='noset' ? result.input : '',
+    responseTime: found ? result.r.responseTime : result.kind==='noset' ? +result.t.toFixed(2) : '', timedOut: +(result.kind==='timeout'),
+    selected: found ? result.sel.join('|') : '', selNDiff: found ? result.r.selNDiff : '', found:+found, wrongBefore:wrong,
+    timeToFind: found ? result.r.timeToFind : '', extraDraws: found ? result.r.extraDraws : '', rtAfterLast: found ? result.r.rtAfterLast : ''};
+  commit(sum); tr.done = true;
+  if (fb){
+    if (found){ [...grid.children].forEach((c,i)=>c.classList.toggle('hit', result.sel.includes(i))); feedback('ok', tr.setAvailableAt!=='' && drawn > tr.setAvailableAt ? `Found it! (a set was already there after card ${tr.setAvailableAt})` : 'Found it!'); await sleep(1100, tok) }
+    else if (noneCorrect){ feedback('ok', 'Correct — there was no set'); await sleep(900, tok) }
+    else {
+      sel = []; paint();
+      if (av.length){ [...grid.children].forEach((c,i)=>c.classList.toggle('hit', av[0].includes(i))); feedback('bad', result.kind==='timeout' ? 'Time\'s up — here was a set' : 'There was a set') }
+      else feedback('bad', 'Time\'s up');
+      await sleep(1800, tok);
+    }
+  }
+  return sum;
+}
+async function searchTrial(blk, tr, tib, tok){
+  const fb = blk.phase==='practice' || S.feedback;
+  const [clrB] = bigButtons([{cls:'clear',label:'Clear selection',key:'Esc',val:'clear'}]);
+  clrB.disabled = true;
+  const fixOnset = await fixation(tok);
+  const intended = fixOnset + S.fixationMs;
+  let grid;
+  const on = await presentAt(intended, () => {
+    stage.innerHTML = '<div id="fb"></div>'; grid = cardsGrid(tr.cards, {tap:true, keys:true}); stage.appendChild(grid); currentGrid = grid; fitGrid(grid, tr.cards.length);
+    [...grid.children].forEach(c => tapHandler(c, () => ({card:+c.dataset.i})));
+  }, tok);
+  clrB.disabled = false;
+  window.SETTASK.current = {mode:'search', target:tr.target.slice(), onset:on.actualOnset, level:tr.level, n:tr.cards.length};
+  const tgt = groupCols(tr.target.map(i=>tr.cards[i]));
+  const base = () => ({...baseRow(blk, tr, tib), fixOnset:+fixOnset.toFixed(2), intendedOnset:+intended.toFixed(2), renderFrame:+on.renderFrame.toFixed(2),
+    actualOnset:+on.actualOnset.toFixed(2), onsetError:+(on.actualOnset-intended).toFixed(2), ...tgt,
+    targetPositions:tr.target.join('|'), nSetsOnBoard:tr.nSets, clockISO:nowISO()});
+  let sel = [], taps = [], attempt = 0, wrong = 0, found = false;
+  tr.committed = [];
+  const paint = () => [...grid.children].forEach((c,i) => c.classList.toggle('sel', sel.includes(i)));
+  const result = await tok.wait(new Promise(res => {
+    const to = setTimeout(() => { handler=null; res('timeout') }, Math.max(0, S.timeoutMs - (performance.now()-on.actualOnset)));
+    tok.promise.catch(() => { clearTimeout(to); handler = null });
+    let lock = false;
+    handler = ev => {
+      if (lock || ev.t < on.actualOnset) return;
+      let i = null;
+      if (ev.kind==='key'){ if (ev.key==='escape'||ev.key==='backspace'){ sel=[]; taps.push(['clear',ev.t,ev.input]); paint(); return } i = KEYS.indexOf(ev.key); if (i<0 || i>=tr.cards.length) return }
+      else if (ev.val==='clear'){ sel=[]; taps.push(['clear',ev.t,ev.input]); paint(); return }
+      else i = ev.card;
+      taps.push([i, ev.t, ev.input]);
+      if (sel.includes(i)) sel = sel.filter(x => x!==i); else sel.push(i);
+      paint();
+      if (sel.length === S.S){
+        attempt++;
+        const cards = sel.map(j=>tr.cards[j]), a = analyse(cards);
+        const r = {...base(), rowType:'selection', attempt, selected:sel.join('|'), selectedCodes:cards.map(code).join(';'), selIsSet:+a.isSet,
+          selNDiff:a.diff.length, selBrokenFeatures:a.broken.join('|'), response:a.isSet?'set':'nonset', correct:+a.isSet,
+          rt:+(ev.t-on.actualOnset).toFixed(2), inputType:ev.input, responseTime:+ev.t.toFixed(2), timedOut:0,
+          tapTimes:taps.map(x=>(x[1]-on.actualOnset).toFixed(1)).join('|'), tapInputs:taps.map(x=>x[0]==='clear'?'clear:'+x[2]:x[2]).join('|'),
+          found:+a.isSet, wrongBefore:wrong, timeToFind:a.isSet?+(ev.t-on.actualOnset).toFixed(2):''};
+        commit(r); tr.committed.push(r); taps = [];
+        if (a.isSet){ found = true; clearTimeout(to); handler = null; res({r, sel:sel.slice()}); return }
+        wrong++;
+        if (fb){ feedback('bad', `Not a set — ${a.broken.map(k=>FBYKEY[k].label.toLowerCase()).join(', ')} ${a.broken.length>1?'break':'breaks'} the rule`); }
+        lock = true;
+        setTimeout(() => { sel = []; paint(); lock = false; const f=$('#fb'); if (f && f.className==='bad') f.className=''; }, fb ? 450 : 150);
+      }
+    };
+  }));
+  clrB.disabled = true;
+  if (result === 'timeout'){
+    const r = {...base(), rowType:'timeout', attempt:attempt+1, response:'none', correct:0, rt:'', inputType:'', responseTime:'', timedOut:1,
+      selected:sel.join('|'), tapTimes:taps.map(x=>(x[1]-on.actualOnset).toFixed(1)).join('|'), tapInputs:taps.map(x=>x[2]).join('|'), found:0, wrongBefore:wrong, timeToFind:''};
+    commit(r); tr.committed.push(r);
+  }
+  tr.done = true;
+  // a per-board summary row (rowType=board) makes board-level analysis a simple filter
+  const last = tr.committed[tr.committed.length-1];
+  const sum = {...base(), rowType:'board', attempt:attempt, response:found?'set':'none', correct:+found, rt:found?last.rt:'', inputType:found?last.inputType:'',
+    responseTime:found?last.responseTime:'', timedOut:+!found, found:+found, wrongBefore:wrong, timeToFind:found?last.timeToFind:''};
+  commit(sum);
+  if (fb){
+    if (found){ [...grid.children].forEach((c,i)=>c.classList.toggle('hit', tr.target.includes(i) || (S.exactlyOne?false:result.sel.includes(i)))); feedback('ok','Found it!'); await sleep(700, tok) }
+    else { sel=[]; paint(); [...grid.children].forEach((c,i)=>c.classList.toggle('hit', tr.target.includes(i))); feedback('bad','Time\'s up — here was a set'); await sleep(1800, tok) }
+  }
+  return sum;
+}
+async function runBlock(blk){
+  hud.classList.add('on');
+  for (let i=0; i<blk.trials.length; i++){
+    const tr = blk.trials[i]; tr.restarts = 0; tr.pauseMs = 0;
+    S.globalTrial++;
+    for (;;){
+      updateHUD(blk.phase, blk.block, i+1, blk.trials.length);
+      trialToken = makeToken();
+      sessionToken.promise.catch(why => trialToken && trialToken.abort(why));
+      try {
+        tr.done = false;
+        await ({verify:verifyTrial, search:searchTrial, reveal:revealTrial, draw:drawTrial})[S.mode](blk, tr, i+1, trialToken);
+        break;
+      } catch (e) {
+        handler = null;
+        if (e === 'ended') throw e;
+        if (e !== 'paused') throw e;
+        if (tr.committed) tr.committed.forEach(r => { if (!tr.done) r.interrupted = 1 });
+        const dur = await waitResume();
+        if (sessionToken.aborted) throw 'ended';
+        tr.pauseMs += dur;
+        if (tr.done) break;     // response already recorded (pause hit during feedback)
+        tr.restarts++;          // trial restarts with the same stimuli
+        backup();
+      }
+    }
+  }
+  trialToken = null;
+  $('#prog>div').style.width = (100*S.globalTrial/S.totalTrials).toFixed(1)+'%';
+  saveBlock(blk.phase, blk.block);
+}
+async function runSession(){
+  S.running = true;
+  S.frameMs = await measureFrame();
+  sessionToken = makeToken();
+  window.SETTASK.state = 'running';
+  let ended = false;
+  try {
+    await instructions();
+    for (const blk of S.plan){
+      await runBlock(blk);
+      if (blk.phase==='practice'){
+        hud.classList.add('on'); bar.classList.remove('on'); stage.classList.add('scroll');
+        stage.innerHTML = `<div class="panel" style="text-align:center"><h1>Practice complete</h1><p>Now the test blocks begin${S.feedback?'':' — from here on there is no feedback'}.</p><div class="row" style="justify-content:center"><button class="btn" id="contBtn" type="button">Start block 1 <span class="keyhint">(space)</span></button></div></div>`;
+        await waitContinue('contBtn');
+      } else if (blk.block < S.blocks) await breakScreen(blk.block);
+    }
+  } catch (e) {
+    if (e !== 'ended') { console.error(e); alert('Task error: '+e) }
+    ended = true;
+  }
+  finish(ended);
+}
+
+/* ---------------- Summary ---------------- */
+const mean = a => a.length ? a.reduce((x,y)=>x+(+y),0)/a.length : NaN;
+const median = a => { if (!a.length) return NaN; const s=a.map(Number).sort((x,y)=>x-y), m=s.length>>1; return s.length%2?s[m]:(s[m-1]+s[m])/2 };
+const fmt = (v, d=0) => isFinite(v) ? v.toFixed(d) : '–';
+const pct = v => isFinite(v) ? Math.round(v*100)+'%' : '–';
+
+function linePlot({series, xlab, ylab, xs, title}){
+  // series: [{name,color,pts:[{x,y,tip}],dots:[{x,y}]}]; one y-axis, recessive grid, legend + direct labels
+  const W=Math.max(330, Math.min(560, stage.clientWidth-60)), H=300, L=56, R=W<450?70:118, T=W<450?44:26, B=46;
+  const allY = series.flatMap(s => [...s.pts.map(p=>p.y), ...(s.dots||[]).map(p=>p.y)]).filter(isFinite);
+  if (!allY.length) return '<p class="muted">Not enough data to plot.</p>';
+  let y0 = 0, y1 = arguments[0].yMax || Math.max(...allY)*1.08 || 1;
+  const step = niceStep(y1/5); y1 = Math.ceil(y1/step)*step;
+  const xmin = Math.min(...xs), xmax = Math.max(...xs);
+  const X = x => L + (xmax===xmin ? (W-L-R)/2 : (x-xmin)/(xmax-xmin)*(W-L-R));
+  const Y = y => T + (1-(y-y0)/(y1-y0))*(H-T-B);
+  let g = `<svg class="plot" viewBox="0 0 ${W} ${H}" role="img" aria-label="${title}">`;
+  for (let v=y0; v<=y1+1e-9; v+=step) g += `<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="#eaeef2"/><text x="${L-6}" y="${Y(v)+4}" text-anchor="end">${+v.toFixed(2)}</text>`;
+  xs.forEach(x => g += `<text x="${X(x)}" y="${H-B+18}" text-anchor="middle">${x}</text>`);
+  g += `<line x1="${L}" x2="${W-R}" y1="${H-B}" y2="${H-B}" stroke="#8c959f"/>`;
+  g += `<text x="${(L+W-R)/2}" y="${H-8}" text-anchor="middle">${xlab}</text><text transform="translate(14 ${(T+H-B)/2}) rotate(-90)" text-anchor="middle">${ylab}</text>`;
+  series.forEach((s, si) => {
+    const off = (si - (series.length-1)/2) * 4;
+    (s.dots||[]).forEach(p => g += `<circle cx="${X(p.x)+off+(Math.random()-.5)*14}" cy="${Y(p.y)}" r="2.5" fill="${s.color}" opacity=".3"/>`);
+    const pts = s.pts.filter(p => isFinite(p.y));
+    if (pts.length > 1) g += `<polyline fill="none" stroke="${s.color}" stroke-width="2" points="${pts.map(p=>`${X(p.x)+off},${Y(p.y)}`).join(' ')}"/>`;
+    pts.forEach(p => g += `<circle cx="${X(p.x)+off}" cy="${Y(p.y)}" r="5" fill="${s.color}" stroke="#fff" stroke-width="2"><title>${s.name}, ${xlab} ${p.x}: ${p.tip}</title></circle>`);
+    if (pts.length) { const p = pts[pts.length-1]; g += `<text class="lab" x="${X(p.x)+off+9}" y="${Y(p.y)+4}">${s.name}</text>` }
+  });
+  // legend
+  series.filter(s => series.length>1 || s.legend).forEach((s, si) => { const lx = W<450 ? 8 : L+6+si*170, ly = W<450 ? 12+si*16 : 12; g += `<circle cx="${lx}" cy="${ly}" r="5" fill="${s.color}"/><text class="lab" x="${lx+9}" y="${ly+4}">${s.legend||s.name}</text>` });
+  return g + '</svg>';
+}
+function niceStep(x){const p=Math.pow(10,Math.floor(Math.log10(x||1))),m=x/p;return (m<=1?1:m<=2?2:m<=5?5:10)*p}
+function confusionSVG(m){ // m[truth][resp]
+  const truths = ['set','nonset'], resps = ['set','nonset','none'], lab = {set:'Set',nonset:'Not a set',none:'No response'};
+  const W=420, H=190, L=110, T=40, cw=100, ch=60;
+  let g = `<svg class="plot" viewBox="0 0 ${W} ${H}" role="img" aria-label="Confusion matrix of responses by truth" style="max-width:420px">`;
+  g += `<text x="${L+cw*1.5}" y="14" text-anchor="middle" class="lab">Response</text>`;
+  resps.forEach((r,j) => g += `<text x="${L+cw*j+cw/2}" y="${T-8}" text-anchor="middle">${lab[r]}</text>`);
+  truths.forEach((t,i) => {
+    const tot = resps.reduce((s,r)=>s+m[t][r],0);
+    g += `<text x="${L-8}" y="${T+ch*i+ch/2+4}" text-anchor="end">${lab[t]}</text>`;
+    resps.forEach((r,j) => {
+      const p = tot ? m[t][r]/tot : 0, l = Math.round(97 - 55*p);
+      g += `<rect x="${L+cw*j+1}" y="${T+ch*i+1}" width="${cw-2}" height="${ch-2}" rx="4" fill="hsl(207 70% ${l}%)"><title>Truth ${lab[t]}, response ${lab[r]}: ${m[t][r]} (${pct(p)})</title></rect>`;
+      g += `<text x="${L+cw*j+cw/2}" y="${T+ch*i+ch/2+5}" text-anchor="middle" style="fill:${l<60?'#fff':'#1f2328'};font-weight:600">${m[t][r]} · ${pct(p)}</text>`;
+    });
+  });
+  g += `<text transform="translate(12 ${T+ch}) rotate(-90)" text-anchor="middle" class="lab">Truth</text>`;
+  return g + '</svg>';
+}
+function drawSummary(test){
+  const Bd = test.filter(r => r.rowType==='board');
+  const sel = test.filter(r => r.rowType==='selection' && !r.interrupted);
+  const F = Bd.filter(r => r.found), num = v => v==='' || v===undefined ? NaN : +v;
+  const byK = {};
+  Bd.forEach(r => { const ts = String(r.revealTimes||'').split('|').filter(x=>x!=='').map(Number);
+    for (let j=1;j<ts.length;j++) (byK[j] = byK[j] || []).push(ts[j]-ts[j-1]) });
+  const ks = Object.keys(byK).map(Number).filter(k => byK[k].length >= 2).sort((a,b)=>a-b);
+  const pts = ks.map(k => ({x:k, y:median(byK[k])/1000, tip:`median ${fmt(median(byK[k]))} ms before drawing card ${k+1}, n=${byK[k].length}`}));
+  const claimedLv = mean(F.map(r=>r.selNDiff)), availLv = mean(F.flatMap(r => String(r.availableLevels).split('|').filter(x=>x!=='').map(Number)));
+  const rowsT = [
+    ['Rounds', Bd.length], ['Set found', pct(mean(Bd.map(r=>r.found)))],
+    ['Mean cards drawn when the set was claimed', fmt(mean(F.map(r=>r.nRevealed)),1)],
+    ['Mean card at which a set first became available', fmt(mean(Bd.map(r=>num(r.setAvailableAt)).filter(isFinite)),1)],
+    ['Claimed with no extra draws', pct(mean(F.map(r=>r.extraDraws===0?1:0)))],
+    ['Mean extra draws after a set was available', fmt(mean(F.map(r=>num(r.extraDraws)).filter(isFinite)),2)],
+    ['Wrong selections per round', fmt(sel.filter(r=>!r.selIsSet).length / (Bd.length||1),2)],
+    ['Median time to find (ms)', fmt(median(F.map(r=>r.timeToFind)))],
+    ['Level of claimed set vs. all sets available (mean features all-different)', `${fmt(claimedLv,2)} vs. ${fmt(availLv,2)}`],
+  ];
+  return `<h2>Results (test blocks)</h2>
+    <div style="overflow-x:auto"><table class="t">${rowsT.map(([a,b])=>`<tr><td>${a}</td><td>${b}</td></tr>`).join('')}</table></div>
+    <p class="muted">Restarts after pauses: ${Bd.reduce((s,r)=>s+r.restartCount,0)}. Extra draws = cards drawn after the first moment a set was on the table.</p>
+    <h2>Time spent before each draw, by cards on the table</h2>
+    ${linePlot({title:'Inter-draw interval by cards on table', xs: ks.length ? ks : [1], xlab:'Cards on the table', ylab:'Median time to next draw (s)',
+      series:[{name:'Median', color:'#0072B2', pts}]})}
+    <p class="muted">Each new card adds ${S.S===3?'k−1 choose 2':`k−1 choose ${S.S-1}`} new candidate sets to check; exhaustive checking predicts this curve rises accordingly.</p>`;
+}
+function summaryHTML(){
+  const test = rows.filter(r => r.phase==='test');
+  if (S.mode==='draw') return drawSummary(test);
+  const levels = range(S.D).map(i=>i+1);
+  if (S.mode!=='search'){
+    const T = test.filter(r => r.rowType==='trial'), RV = S.mode==='reveal';
+    const grp = (type, k) => T.filter(r => r.trialType===type && r.level===k);
+    const tab = [];
+    const ptsSet = [], ptsNon = [];
+    for (const [type, name] of [['set','Set'],['nonset','Non-set']]) for (const k of levels){
+      const g = grp(type,k); if (!g.length) continue;
+      const acc = mean(g.map(r=>r.correct)), md = median(g.filter(r=>r.correct===1).map(r=>r.rt));
+      const nr = mean(g.map(r=>r.nRevealed)), early = mean(g.map(r=>r.decidedWhenDetermined===0 ? 1 : 0));
+      tab.push(`<tr><td>${name} · ${k}</td><td>${g.length}</td><td>${pct(acc)}</td>${RV?`<td>${fmt(nr,2)}</td><td>${pct(early)}</td>`:''}<td>${fmt(md)}</td><td>${g.filter(r=>r.timedOut).length}</td></tr>`);
+      (type==='set'?ptsSet:ptsNon).push(RV ? {x:k, y:nr, tip:`mean ${fmt(nr,2)} cards revealed, accuracy ${pct(acc)}, n=${g.length}`}
+                                          : {x:k, y:md, tip:`median RT ${fmt(md)} ms, accuracy ${pct(acc)}, n=${g.length}`});
+    }
+    const m = {set:{set:0,nonset:0,none:0}, nonset:{set:0,nonset:0,none:0}};
+    T.forEach(r => m[r.isSet?'set':'nonset'][r.response]++);
+    const all = mean(T.map(r=>r.correct)), hits = m.set.set/(m.set.set+m.set.nonset+m.set.none), fas = m.nonset.set/(m.nonset.set+m.nonset.nonset+m.nonset.none);
+    return `<h2>Results by condition (test blocks)</h2>
+      <p>Overall accuracy <b>${pct(all)}</b> over ${T.length} trials · hit rate ${pct(hits)} · false-alarm rate ${pct(fas)} · restarts after pauses: ${T.reduce((s,r)=>s+r.restartCount,0)}</p>
+      <div style="overflow-x:auto"><table class="t"><tr><th>Condition¹</th><th>n</th><th>Acc.</th>${RV?'<th>Cards shown</th><th>Guessed²</th>':''}<th>Median RT ✓ (ms)</th><th>Time-outs</th></tr>${tab.join('')}</table></div>
+      <p class="muted">¹ Number of features that are all-different (sets) or that break the rule (non-sets).${RV?` ² Responded before the cards turned over logically fixed the answer (all ${S.S} shown, or a feature already broken among those shown). Overall ${pct(mean(T.map(r=>r.decidedWhenDetermined===0?1:0)))} of trials guessed; mean ${fmt(mean(T.map(r=>r.nRevealed)),2)} of ${S.S} cards shown.`:''}</p>
+      <h2>${RV?'Mean cards turned over':'Median correct RT'} by number of features</h2>
+      ${linePlot({title:RV?'Cards revealed by level':'Median correct RT by level', xs:levels, xlab:'Number of features', ylab:RV?`Cards revealed (of ${S.S})`:'Median RT (ms)', yMax:RV?S.S:null,
+        series:[{name:'Sets', legend:'Sets: x = all-different', color:'#0072B2', pts:ptsSet}, {name:'Non-sets', legend:'Non-sets: x = broken', color:'#D55E00', pts:ptsNon}]})}
+      <h2>Responses vs. truth</h2>${confusionSVG(m)}`;
+  } else {
+    const Bd = test.filter(r => r.rowType==='board');
+    const sel = test.filter(r => r.rowType==='selection' && !r.interrupted);
+    const tab = [], pts = [], dots = [];
+    for (const k of levels){
+      const g = Bd.filter(r => r.level===k); if (!g.length) continue;
+      const f = g.filter(r => r.found), md = median(f.map(r=>r.timeToFind));
+      tab.push(`<tr><td>${k}</td><td>${g.length}</td><td>${pct(mean(g.map(r=>r.found)))}</td><td>${fmt(md)}</td><td>${fmt(mean(g.map(r=>r.wrongBefore)),2)}</td></tr>`);
+      pts.push({x:k, y:md/1000, tip:`median ${fmt(md/1000,2)} s, found ${pct(mean(g.map(r=>r.found)))}, n=${g.length}`});
+      f.forEach(r => dots.push({x:k, y:r.timeToFind/1000}));
+    }
+    return `<h2>Results by condition (test blocks)</h2>
+      <p>Sets found on <b>${pct(mean(Bd.map(r=>r.found)))}</b> of ${Bd.length} boards · ${sel.filter(r=>!r.selIsSet).length} wrong selections · restarts after pauses: ${Bd.reduce((s,r)=>s+r.restartCount,0)}</p>
+      <div style="overflow-x:auto"><table class="t"><tr><th>Features all-different in target</th><th>Boards</th><th>Found</th><th>Median time (ms)</th><th>Wrong picks / board</th></tr>${tab.join('')}</table></div>
+      <h2>Time to find the set, by features all-different</h2>
+      ${linePlot({title:'Time to find by level', xs:levels, xlab:'Features all-different in the target set', ylab:'Time to find (s)',
+        series:[{name:'Median', legend:'Median (dots = single boards)', color:'#0072B2', pts, dots}]})}`;
+  }
+}
+function finish(ended){
+  S.running = false; handler = null; paused = false; overlay.className=''; overlay.innerHTML='';
+  hud.classList.remove('on'); bar.classList.remove('on'); stage.classList.add('scroll');
+  // if ended mid-block, save the partial block too
+  if (ended){
+    const last = rows[rows.length-1];
+    if (last && S.dlBlocks) download(`${fileBase()}_${last.phase==='practice'?'practice':'block'+last.block}_partial.csv`, toCSV(rows.filter(r=>r.phase===last.phase&&r.block===last.block)));
+  }
+  backup();
+  if (rows.length) download(`${fileBase()}_ALL.csv`, toCSV(rows));
+  window.SETTASK.state = 'done';
+  stage.innerHTML = `<div class="panel"><h1>${ended?'Session ended early':'All done — thank you!'}</h1>
+    <div class="muted">Participant ${S.pid} · ${({verify:'Verify',search:'Search',reveal:'Reveal',draw:'Draw & find'})[S.mode]} · ${S.D} features × ${S.V} values · sets of ${S.S} · seed ${S.seed}</div>
+    ${rows.some(r=>r.phase==='test') ? summaryHTML() : '<p>No test data were collected.</p>'}
+    <div class="row"><button class="btn" id="dlAll" type="button">Download all data (_ALL.csv)</button><button class="btn sec" id="again" type="button">New session</button></div></div>`;
+  $('#dlAll').onclick = () => download(`${fileBase()}_ALL.csv`, toCSV(rows));
+  $('#again').onclick = () => location.reload();
+}
+
+// test hook used by the headless simulated participant (read-only info about the current trial)
+window.SETTASK = {state:'setup', current:null, rows:()=>rows, settings:()=>S, toCSV:()=>toCSV(rows)};
+setupScreen();
+</script>
+</body>
+</html>
