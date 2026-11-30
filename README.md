@@ -2,7 +2,7 @@
 
 Self-contained browser experiments for cognitive science, hosted on GitHub Pages.
 
-- `index.html` is the landing page, with one card per task.
+- `index.html` is the landing page: the **Set Games** menu with one tile per game plus **Custom game**.
 - `tasks/*.html` holds the tasks. Each is one HTML file with no build step and no dependencies.
 - `NOTES.md` has the hypotheses, predictions and analysis plan.
 - `tests/` has a headless simulated participant (optional, for development).
@@ -45,6 +45,23 @@ Perceptual caveats with 5 values:
 - The 5-level background and size scales are hard to tell apart.
 
 V=3 avoids both problems. Otherwise, treat discriminability as something to check in piloting.
+
+### Game menu
+The landing page (`index.html`) is a game-style menu with four games, a **Player ID** box and **Custom game**. A blank Player ID is replaced by a random one such as `P-7K2QXM`, which is used in the file names and data.
+- A tile opens `tasks/set-game.html?game=<verify|search|reveal|draw>[&pid=…]`, which starts that game with its preset settings. At the end, "Play another game" returns to the menu.
+- **Custom game** opens `tasks/set-game.html?custom=1`, the full settings screen. "← Games" returns to the menu.
+- Any other URL parameters also open the settings screen, prefilled. Opening `tasks/set-game.html` with no parameters shows the same menu inside the game file.
+
+| Game | Mode | Defaults |
+|---|---|---|
+| **Set or Not?** | A · Verify | Classic: 3 cards; Number, Shape, Colour, Fill; 3 values; balanced levels; 4 × 48 trials |
+| **Find the Set** | B · Search | Classic: 12-card board with exactly one set; 3 × 10 boards |
+| **Peek & Decide** | C · Reveal | 5 cards; 5 features (Number, Shape, Colour, Fill, Border); 5 values; random sampling; 4 × 32 trials |
+| **Deal till Set** | D · Draw & find | 3 features (Number, Shape, Colour); 3 values; up to 10 cards (any 10 cards of this 27-card deck contain a set); 3 × 8 rounds |
+
+All four games use practice with feedback, feedback during test blocks, and **`pSet` = 0.05** (5% set trials). `pSet` applies to Set or Not? and Peek & Decide. Find the Set boards always contain a set, and Deal till Set uses random deals, so `pSet` has no effect in those two. Each row logs the game in a `game` column (`custom` for custom sessions).
+
+At 5%, a default Set or Not? session has about 8 set trials out of 192, and Peek & Decide about 8 out of 128. That's enough for false-alarm and stopping measures on non-sets, but too few to estimate effects on set trials, such as the level effect. Raise `pSet` in Custom game if those matter.
 
 ### Modes
 **A · Verify.** S cards appear in a row, and the participant answers *Set* (J or tap) or *Not a set* (F or tap).

@@ -9,7 +9,7 @@ from playwright.sync_api import sync_playwright
 ap = argparse.ArgumentParser()
 ap.add_argument('out'); ap.add_argument('mode'); ap.add_argument('device'); ap.add_argument('query')
 ap.add_argument('--pause', action='store_true'); ap.add_argument('--end-after', type=int, default=0)
-ap.add_argument('--shots', action='store_true'); ap.add_argument('--pause-mid', action='store_true')
+ap.add_argument('--shots', action='store_true'); ap.add_argument('--pause-mid', action='store_true'); ap.add_argument('--game', default='', help='start from the game menu by clicking this tile (verify|search|reveal|draw); query is ignored')
 a = ap.parse_args()
 out = pathlib.Path(a.out); out.mkdir(parents=True, exist_ok=True)
 html = pathlib.Path(__file__).resolve().parent.parent / 'tasks/set-game.html'
@@ -39,11 +39,15 @@ with sync_playwright() as p:
     def on_dl(d):
         path = out / d.suggested_filename; d.save_as(str(path)); dls.append(d.suggested_filename)
     page.on('download', on_dl)
-    page.goto(html.as_uri() + '?' + a.query)
     touch = a.device != 'desktop'
-    shot(page, '01_setup')
-    if touch: page.tap('#startBtn')
-    else: page.click('#startBtn')
+    if a.game:
+        page.goto(html.as_uri())
+        shot(page, '00_menu')
+        (page.tap if touch else page.click)(f'.tile[data-game="{a.game}"]')
+    else:
+        page.goto(html.as_uri() + '?' + a.query)
+        shot(page, '01_setup')
+        (page.tap if touch else page.click)('#startBtn')
     last_onset = None; n = 0; paused_once = hidden_once = False
     t0 = time.time()
     while True:

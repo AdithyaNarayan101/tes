@@ -2,38 +2,92 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>task-games</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Set Games</title>
 <style>
-:root{--bg:#f4f5f7;--fg:#1f2328;--muted:#656d76;--line:#d0d7de;--accent:#0b6bcb}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-main{max-width:920px;margin:0 auto;padding:28px 16px 48px}
-h1{margin:0 0 6px;font-size:28px}
-.intro{color:var(--muted);max-width:680px}
-.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px;margin-top:24px}
-a.card{display:block;background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 18px;color:inherit;text-decoration:none;transition:box-shadow .15s}
-a.card:hover{box-shadow:0 4px 14px rgba(0,0,0,.08)}
-a.card h2{margin:0 0 4px;font-size:18px;color:var(--accent)}
-a.card p{margin:6px 0 0;font-size:14px;color:var(--muted)}
-.tags{margin-top:10px;display:flex;flex-wrap:wrap;gap:6px}
-.tags span{font-size:12px;background:#eef3f8;border-radius:999px;padding:2px 8px;color:#344}
+html,body{margin:0;min-height:100%}
+body{background:radial-gradient(ellipse at 50% 0%,#1f6b52 0%,#0f3d31 60%,#0b2e25 100%) fixed;color:#fff;font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+.menu-wrap{width:100%;max-width:860px;margin:0 auto;padding:24px 14px 32px;padding-top:max(24px,env(safe-area-inset-top));text-align:center}
+.menu-title{font-size:clamp(34px,7vw,56px);margin:6px 0 2px;letter-spacing:.5px;font-weight:800;text-shadow:0 3px 0 rgba(0,0,0,.25)}
+.menu-title span{color:#ffd166}
+.menu-sub{margin:0 auto 14px;max-width:520px;color:#d6efe6;font-size:15px}
+.pidbox{display:inline-flex;align-items:center;gap:8px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);border-radius:999px;padding:5px 6px 5px 14px;font-size:14px;color:#e7f5ef;margin-bottom:16px}
+.pidbox input{width:150px;border-radius:999px;border:none;padding:7px 12px;font:inherit;color:#1f2328}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:16px}
+.tile{color:inherit;text-decoration:none;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.16);border-radius:18px;padding:16px 12px 14px;
+  transition:transform .15s,background .15s,box-shadow .15s;touch-action:manipulation;display:flex;flex-direction:column;align-items:center;gap:4px}
+.tile:hover,.tile:focus-visible{transform:translateY(-3px);background:rgba(255,255,255,.13);box-shadow:0 10px 24px rgba(0,0,0,.28);outline:none}
+.tile:active{transform:translateY(0) scale(.98)}
+.tile-card{width:min(150px,80%);border-radius:12px;box-shadow:0 6px 16px rgba(0,0,0,.35);background:#fff;transform:rotate(-3deg);margin-bottom:8px;transition:transform .15s}
+.tile:nth-child(even) .tile-card{transform:rotate(3deg)}
+.tile:hover .tile-card{transform:rotate(0) scale(1.04)}
+.tile-card svg{display:block;width:100%;height:auto;border-radius:12px}
+.tile-name{font-size:19px;font-weight:800;color:#ffd166}
+.tile-blurb{font-size:13.5px;color:#e3f3ec;line-height:1.35}
+.tile-meta{font-size:12px;color:#9fd3bf;margin-top:2px}
+.custom{display:block;margin:20px auto 0;font-weight:700;color:#fff;text-decoration:none;border:1.5px dashed rgba(255,255,255,.45);border-radius:14px;padding:12px 18px;max-width:420px}
+.custom span{font-weight:400;color:#cfe9df}
+.custom:hover{background:rgba(255,255,255,.08)}
+.menu-foot{margin-top:16px;font-size:12px;color:#8fc4b0}
+@media (max-width:420px){.tiles{grid-template-columns:1fr 1fr;gap:10px}.tile{padding:12px 8px}.tile-name{font-size:16px}.tile-blurb{font-size:12px}}
 </style>
 </head>
 <body>
-<main>
-  <h1>task-games</h1>
-  <p class="intro">Small, self-contained browser experiments for cognitive science. Each task runs from a single HTML file
-  on desktop or phone, records precise timing, and saves the data as CSV files on your own device. Nothing is uploaded.</p>
-  <div class="cards">
-    <!-- one card per task -->
-    <a class="card" href="tasks/set-game.html">
-      <h2>Set game (generalised)</h2>
-      <p>Based on the card game Set. Cards vary on D features with V values each, and a set is S cards where every feature is
-      all the same or all different. There are four modes. <b>Verify</b> asks "is this a set?", <b>Search</b> asks the participant to find the set on a board, <b>Reveal</b> deals the cards face down so the participant can draw them one at a time and decide at any point, and <b>Draw &amp; find</b> deals cards from the deck until the participant spots a set.</p>
-      <div class="tags"><span>relational reasoning</span><span>visual search</span><span>RT</span><span>2AFC</span><span>information sampling</span></div>
-    </a>
+<main class="menu-wrap">
+  <h1 class="menu-title">Set <span>Games</span></h1>
+  <p class="menu-sub">Spot groups of cards where every feature is <b>all the same</b> or <b>all different</b>.</p>
+  <label class="pidbox">Player ID <input type="text" id="mpid" placeholder="blank = random" autocomplete="off"></label>
+  <div class="tiles">
+      <a class="tile" href="tasks/set-game.html?game=verify" data-game="verify">
+        <div class="tile-card"><svg viewBox="0 0 130 100" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="2-triangle-green-striped"><defs>
+    <pattern id="tverify5s" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#009E73" stroke-width="2.4"/></pattern>
+    <pattern id="tverify5d" width="5" height="5" patternUnits="userSpaceOnUse"><circle cx="2.5" cy="2.5" r="1.35" fill="#009E73"/></pattern>
+    <pattern id="tverify5x" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 0L6 6M6 0L0 6" stroke="#009E73" stroke-width="1.2"/></pattern></defs><rect x="0" y="0" width="130" height="100" rx="10" fill="rgb(255,255,255)"/><rect x="1.5" y="1.5" width="127" height="97" rx="9.25" fill="none" stroke="#3d444d" stroke-width="1.5" /><polygon points="43.0,34.6 58.7,61.9 27.3,61.9" fill="url(#tverify5s)" stroke="#009E73" stroke-width="2.4" stroke-linejoin="round"/><polygon points="87.0,34.6 102.7,61.9 71.3,61.9" fill="url(#tverify5s)" stroke="#009E73" stroke-width="2.4" stroke-linejoin="round"/></svg></div>
+        <div class="tile-name">Set or Not?</div>
+        <div class="tile-blurb">Three cards. Is it a set? Answer fast.</div>
+        <div class="tile-meta">3 cards · 4 features</div>
+      </a>
+      <a class="tile" href="tasks/set-game.html?game=search" data-game="search">
+        <div class="tile-card"><svg viewBox="0 0 130 100" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="3-circle-blue-solid"><defs>
+    <pattern id="tsearch6s" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#0072B2" stroke-width="2.4"/></pattern>
+    <pattern id="tsearch6d" width="5" height="5" patternUnits="userSpaceOnUse"><circle cx="2.5" cy="2.5" r="1.35" fill="#0072B2"/></pattern>
+    <pattern id="tsearch6x" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 0L6 6M6 0L0 6" stroke="#0072B2" stroke-width="1.2"/></pattern></defs><rect x="0" y="0" width="130" height="100" rx="10" fill="rgb(255,255,255)"/><rect x="1.5" y="1.5" width="127" height="97" rx="9.25" fill="none" stroke="#3d444d" stroke-width="1.5" /><circle cx="29" cy="50" r="14.0" fill="#0072B2" stroke="#0072B2" stroke-width="2.4" stroke-linejoin="round"/><circle cx="65" cy="50" r="14.0" fill="#0072B2" stroke="#0072B2" stroke-width="2.4" stroke-linejoin="round"/><circle cx="101" cy="50" r="14.0" fill="#0072B2" stroke="#0072B2" stroke-width="2.4" stroke-linejoin="round"/></svg></div>
+        <div class="tile-name">Find the Set</div>
+        <div class="tile-blurb">Twelve cards, one hidden set. Spot it.</div>
+        <div class="tile-meta">12 cards · 4 features</div>
+      </a>
+      <a class="tile" href="tasks/set-game.html?game=reveal" data-game="reveal">
+        <div class="tile-card"><svg viewBox="0 0 130 100" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="1-square-vermillion-empty"><defs>
+    <pattern id="treveal7s" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#D55E00" stroke-width="2.4"/></pattern>
+    <pattern id="treveal7d" width="5" height="5" patternUnits="userSpaceOnUse"><circle cx="2.5" cy="2.5" r="1.35" fill="#D55E00"/></pattern>
+    <pattern id="treveal7x" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 0L6 6M6 0L0 6" stroke="#D55E00" stroke-width="1.2"/></pattern></defs><rect x="0" y="0" width="130" height="100" rx="10" fill="rgb(255,255,255)"/><rect x="1.5" y="1.5" width="127" height="97" rx="9.25" fill="none" stroke="#3d444d" stroke-width="1.5" /><rect x="52.7" y="37.7" width="24.6" height="24.6" fill="none" stroke="#D55E00" stroke-width="2.4" stroke-linejoin="round"/></svg></div>
+        <div class="tile-name">Peek & Decide</div>
+        <div class="tile-blurb">Flip cards one by one. Call it whenever you like.</div>
+        <div class="tile-meta">5 cards · 5 features</div>
+      </a>
+      <a class="tile" href="tasks/set-game.html?game=draw" data-game="draw">
+        <div class="tile-card"><svg viewBox="0 0 130 100" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="1-triangle-blue-striped"><defs>
+    <pattern id="tdraw8s" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#0072B2" stroke-width="2.4"/></pattern>
+    <pattern id="tdraw8d" width="5" height="5" patternUnits="userSpaceOnUse"><circle cx="2.5" cy="2.5" r="1.35" fill="#0072B2"/></pattern>
+    <pattern id="tdraw8x" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 0L6 6M6 0L0 6" stroke="#0072B2" stroke-width="1.2"/></pattern></defs><rect x="0" y="0" width="130" height="100" rx="10" fill="rgb(255,255,255)"/><rect x="1.5" y="1.5" width="127" height="97" rx="9.25" fill="none" stroke="#3d444d" stroke-width="1.5" /><polygon points="65.0,34.6 80.7,61.9 49.3,61.9" fill="url(#tdraw8s)" stroke="#0072B2" stroke-width="2.4" stroke-linejoin="round"/></svg></div>
+        <div class="tile-name">Deal till Set</div>
+        <div class="tile-blurb">Deal cards until you see a set. Grab it.</div>
+        <div class="tile-meta">up to 10 cards · 3 features</div>
+      </a>
   </div>
+  <a class="custom" id="customBtn" href="tasks/set-game.html?custom=1">⚙ Custom game <span>— choose every setting</span></a>
+  <div class="menu-foot">Data stay on this device and download as CSV files. Nothing is uploaded.</div>
 </main>
+<script>
+// pass the Player ID (if typed) on to the game; a blank ID is replaced by a random one inside the game
+const pidBox = document.getElementById('mpid');
+try { pidBox.value = sessionStorage.getItem('setgames_pid') || '' } catch(e) {}
+document.querySelectorAll('a.tile, a.custom').forEach(a => a.addEventListener('click', () => {
+  const pid = pidBox.value.trim();
+  try { sessionStorage.setItem('setgames_pid', pid) } catch(e) {}
+  if (pid) { const u = new URL(a.href); u.searchParams.set('pid', pid); a.href = u.href }
+}));
+</script>
 </body>
 </html>

@@ -43,6 +43,9 @@ The generalised version (D features, V values, sets of S) lets the same rule be 
 - **H15 (which set is found).** When several sets are on the table, the claimed set has a lower level than the average available set (`selNDiff` < mean of `availableLevels`).
 - **H16 (most-common-value strategy needs the full board).** The most-common-value strategy needs a full board to be visible. Comparing Search with Draw, the most-common-value bias in Search should be weaker or later in Draw, where the board builds up gradually.
 
+### Note on the menu defaults (`pSet` = 0.05)
+With sets this rare, Set or Not? and Peek & Decide mostly measure how well people reject non-sets: false alarms by `nBroken`, and stopping in Peek & Decide. Rare sets also encourage a strong "not a set" bias. Hit rates rest on about 8 set trials per session, so H1 (the level effect for sets) and H10–H12 need higher `pSet` values, set in Custom game or with a per-block list. In Peek & Decide (5 cards, 5 values), three consistent cards give P(set) ≈ 0.05 / (0.05 + 0.95 × p₃), where p₃ is the chance that three random non-set cards look consistent. With 5 values and 5 features, p₃ = (13/25)⁵ ≈ 0.04, so P(set) ≈ 0.58. Even at 5% the remaining cards are clearly worth turning. That makes the default a reasonable test of whether people check to the end.
+
 ### Analysis plan
 Use test blocks only, and rows with `interrupted == 0`.
 

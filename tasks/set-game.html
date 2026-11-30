@@ -68,6 +68,30 @@ svg.plot .lab{fill:#1f2328}
 #overlay .panel{max-width:420px;text-align:center}
 @media (max-width:440px){table.t{font-size:12px}table.t th,table.t td{padding:3px 3px}#counter{font-size:12px}.hbtn{font-size:12px;padding:5px 7px}#hud{gap:6px;padding-left:6px;padding-right:6px}.panel{padding:14px}}
 @media (max-width:360px){#counter{font-size:11px}.hbtn{font-size:11px;padding:4px 6px}#hud{gap:4px}.big{font-size:16px;min-height:54px}.long{display:none}}
+body.menu #stage{background:radial-gradient(ellipse at 50% 0%,#1f6b52 0%,#0f3d31 60%,#0b2e25 100%);color:#fff}
+.menu-wrap{width:100%;max-width:860px;margin:0 auto;padding:18px 4px 28px;text-align:center}
+.menu-title{font-size:clamp(34px,7vw,56px);margin:6px 0 2px;letter-spacing:.5px;font-weight:800;text-shadow:0 3px 0 rgba(0,0,0,.25)}
+.menu-title span{color:#ffd166}
+.menu-sub{margin:0 auto 14px;max-width:520px;color:#d6efe6;font-size:15px}
+.pidbox{display:inline-flex;align-items:center;gap:8px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);border-radius:999px;padding:5px 6px 5px 14px;font-size:14px;color:#e7f5ef;margin-bottom:16px}
+.pidbox input{width:150px;border-radius:999px;border:none;padding:7px 12px;font:inherit;color:#1f2328}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:16px}
+.tile{font:inherit;color:inherit;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.16);border-radius:18px;padding:16px 12px 14px;cursor:pointer;
+  transition:transform .15s,background .15s,box-shadow .15s;touch-action:manipulation;display:flex;flex-direction:column;align-items:center;gap:4px}
+.tile:hover,.tile:focus-visible{transform:translateY(-3px);background:rgba(255,255,255,.13);box-shadow:0 10px 24px rgba(0,0,0,.28);outline:none}
+.tile:active{transform:translateY(0) scale(.98)}
+.tile-card{width:min(150px,80%);border-radius:12px;box-shadow:0 6px 16px rgba(0,0,0,.35);background:#fff;transform:rotate(-3deg);margin-bottom:8px;transition:transform .15s}
+.tile:nth-child(even) .tile-card{transform:rotate(3deg)}
+.tile:hover .tile-card{transform:rotate(0) scale(1.04)}
+.tile-card svg{display:block;width:100%;height:auto;border-radius:12px}
+.tile-name{font-size:19px;font-weight:800;color:#ffd166}
+.tile-blurb{font-size:13.5px;color:#e3f3ec;line-height:1.35}
+.tile-meta{font-size:12px;color:#9fd3bf;margin-top:2px}
+.custom{margin-top:20px;font:inherit;font-weight:700;color:#fff;background:transparent;border:1.5px dashed rgba(255,255,255,.45);border-radius:14px;padding:12px 18px;cursor:pointer;width:100%;max-width:420px}
+.custom span{font-weight:400;color:#cfe9df}
+.custom:hover{background:rgba(255,255,255,.08)}
+.menu-foot{margin-top:16px;font-size:12px;color:#8fc4b0}
+@media (max-width:420px){.tiles{grid-template-columns:1fr 1fr;gap:10px}.tile{padding:12px 8px}.tile-name{font-size:16px}.tile-blurb{font-size:12px}}
 kbd{font:12px ui-monospace,monospace;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:1px 5px;background:#f6f8fa}
 </style>
 </head>
@@ -311,12 +335,61 @@ addEventListener('resize', ()=>{ if (currentGrid && currentGrid.isConnected) fit
 /* ---------------- Settings / setup ---------------- */
 const P = new URLSearchParams(location.search);
 const DEFAULTS = {pid:'', mode:'verify', features:'count,shape,color,fill', V:3, S:3, blocks:4, trials:48,
-  practice:true, nPractice:12, feedback:true, pSet:'0.5', fixationMs:500, itiMs:500, timeoutS:10,
+  practice:true, nPractice:12, feedback:true, pSet:'0.05', fixationMs:500, itiMs:500, timeoutS:10,
   boardSize:12, exactlyOne:true, seed:'', dlBlocks:true, sampling:'', maxCards:21};
 const MODE_DEF = {verify:{blocks:4,trials:48,nPractice:12,timeoutS:10}, search:{blocks:3,trials:10,nPractice:3,timeoutS:60}, reveal:{blocks:4,trials:32,nPractice:8,timeoutS:30,sampling:'random'}, draw:{blocks:3,trials:8,nPractice:2,timeoutS:120}};
 MODE_DEF.verify.sampling = 'balanced';
 
-function setupScreen(){
+/* ---------------- Game menu (presets) ---------------- */
+const randomPid = () => 'P-' + Math.random().toString(36).slice(2,8).toUpperCase();
+const PRESETS = {
+  verify: {name:'Set or Not?',   blurb:'Three cards. Is it a set? Answer fast.', mode:'verify', features:['count','shape','color','fill'], V:3, S:3,
+           meta:'3 cards · 4 features', icon:[1,1,2,2]},
+  search: {name:'Find the Set',  blurb:'Twelve cards, one hidden set. Spot it.', mode:'search', features:['count','shape','color','fill'], V:3, S:3, boardSize:12,
+           meta:'12 cards · 4 features', icon:[2,0,1,0]},
+  reveal: {name:'Peek & Decide', blurb:'Flip cards one by one. Call it whenever you like.', mode:'reveal', features:['count','shape','color','fill','border'], V:5, S:5,
+           meta:'5 cards · 5 features', icon:[0,2,0,1]},
+  draw:   {name:'Deal till Set', blurb:'Deal cards until you see a set. Grab it.', mode:'draw', features:['count','shape','color'], V:3, S:3, maxCards:10,
+           meta:'up to 10 cards · 3 features', icon:[0,1,1,2]},
+};
+const PRESET_PSET = 0.05;
+function presetSettings(key, pid){
+  const pr = PRESETS[key], m = MODE_DEF[pr.mode];
+  return {pid, game:key, mode:pr.mode, features:pr.features, V:pr.V, S:pr.S, blocks:m.blocks, trials:m.trials, practice:true, nPractice:m.nPractice,
+    feedback:true, pSetList:[PRESET_PSET], pSet:PRESET_PSET, fixationMs:500, itiMs:500, timeoutMs:m.timeoutS*1000,
+    boardSize:pr.boardSize||12, exactlyOne:true, dlBlocks:true, sampling:m.sampling||'balanced', maxCards:pr.maxCards||21,
+    seed:(Math.random()*2**31)>>>0};
+}
+function startPreset(key, pid){
+  const s = presetSettings(key, pid || randomPid());
+  const err = initSession(s);
+  if (err) { alert(err); return }
+  document.body.classList.remove('menu');
+  runSession();
+}
+function menuScreen(pidIn=''){
+  document.body.classList.add('menu');
+  hud.classList.remove('on'); bar.classList.remove('on'); stage.classList.add('scroll');
+  CTX = {D:4, V:3, S:3, active:['count','shape','color','fill']};   // classic deck for the tile art
+  stage.innerHTML = `<div class="menu-wrap">
+    <h1 class="menu-title">Set <span>Games</span></h1>
+    <p class="menu-sub">Spot groups of cards where every feature is <b>all the same</b> or <b>all different</b>.</p>
+    <label class="pidbox">Player ID <input type="text" id="mpid" value="${pidIn}" placeholder="blank = random" autocomplete="off"></label>
+    <div class="tiles">${Object.entries(PRESETS).map(([k,pr]) => `
+      <button class="tile" type="button" data-game="${k}">
+        <div class="tile-card">${cardSVG(pr.icon)}</div>
+        <div class="tile-name">${pr.name}</div>
+        <div class="tile-blurb">${pr.blurb}</div>
+        <div class="tile-meta">${pr.meta}</div>
+      </button>`).join('')}</div>
+    <button class="custom" id="customBtn" type="button">⚙ Custom game <span>— choose every setting</span></button>
+    <div class="menu-foot">Data stay on this device and download as CSV files. v${VERSION}</div>
+  </div>`;
+  document.querySelectorAll('.tile').forEach(t => t.addEventListener('click', () => startPreset(t.dataset.game, $('#mpid').value.trim())));
+  $('#customBtn').onclick = () => setupScreen($('#mpid').value.trim());
+}
+function setupScreen(pidIn){
+  document.body.classList.remove('menu');
   hud.classList.remove('on'); bar.classList.remove('on'); stage.classList.add('scroll');
   const d = {...DEFAULTS};
   for (const k in d){ if (P.has(k)){ const v=P.get(k); d[k] = typeof d[k]==='boolean' ? v==='1'||v==='true' : typeof d[k]==='number' ? +v : v } }
@@ -325,10 +398,12 @@ function setupScreen(){
   if (!P.has('nPractice')) d.nPractice = MODE_DEF[d.mode].nPractice;
   if (!P.has('timeoutS')) d.timeoutS = MODE_DEF[d.mode].timeoutS;
   if (!P.has('sampling')) d.sampling = MODE_DEF[d.mode].sampling || 'balanced';
+  if (pidIn) d.pid = pidIn;
   const fs = d.features.split(',');
   const backups = listBackups();
   stage.innerHTML = `<div class="panel" id="setup">
-    <h1>Set game — generalised</h1>
+    <div class="row" style="margin:0 0 8px"><button class="btn sec" id="toMenu" type="button" style="padding:6px 12px">← Games</button></div>
+    <h1>Custom game — all settings</h1>
     <div class="muted">Find groups of cards where every feature is either all the same or all different. Version ${VERSION}.</div>
     <h2>Session</h2>
     <div class="grid2">
@@ -363,10 +438,12 @@ function setupScreen(){
       <label class="c"><input type="checkbox" id="dlBlocks" ${d.dlBlocks?'checked':''}>Download CSV after every block</label>
     </div>
     <div id="setupMsg"></div>
+    <div class="muted" style="margin-top:8px">Leave the participant ID blank to get a random one.</div>
     <div class="row"><button class="btn" id="startBtn" type="button">Start</button>
       ${backups.length?`<button class="btn sec" id="recBtn" type="button">Download last backup (${backups.length} saved)</button>`:''}</div>
   </div>`;
   $('#mode').value = d.mode; $('#sampling').value = d.sampling;
+  $('#toMenu').onclick = () => backToGames($('#pid').value.trim());
   const refresh = () => {
     const V = +$('#V').value, Ssel = $('#S'), prev = +Ssel.value || d.S;
     Ssel.innerHTML = range(V-2).map(i=>i+3).map(s=>`<option ${s==Math.min(prev,V)?'selected':''}>${s}</option>`).join('');
@@ -394,7 +471,7 @@ function setupScreen(){
       boardSize: Math.max(3, +g('boardSize').value|0), exactlyOne: g('exactlyOne').checked, dlBlocks: g('dlBlocks').checked,
       seed: g('seed').value.trim() === '' ? (Math.random()*2**31)>>>0 : (+g('seed').value>>>0),
     };
-    if (!s.pid) { msg.textContent = 'Please enter a participant ID.'; return }
+    if (!s.pid) { s.pid = randomPid(); g('pid').value = s.pid }  // blank ID -> random one, logged like any other
     if (!s.features.length) { msg.textContent = 'Select at least one feature.'; return }
     if (!s.pSetList.length || s.pSetList.some(v => !(v>=0 && v<=1))) { msg.textContent = 'Proportion of set trials must be a number (or list of numbers) between 0 and 1.'; return }
     s.pSet = s.pSetList[0];
@@ -441,14 +518,14 @@ function initSession(s){
   return null;
 }
 function sessionCols(){
-  return {pid:S.pid, sessionId:S.sessionId, task:TASK, version:VERSION, mode:S.mode, nFeatures:S.D, nValues:S.V, setSize:S.S,
+  return {pid:S.pid, sessionId:S.sessionId, task:TASK, game:S.game||'custom', version:VERSION, mode:S.mode, nFeatures:S.D, nValues:S.V, setSize:S.S,
     features:S.features.join('|'), deckSize:S.deck, nBlocks:S.blocks, trialsPerBlock:S.trials, practiceOn:+S.practice, nPractice:S.practice?S.nPractice:0,
     feedbackOn:+S.feedback, pSetList:(S.mode==='verify'||S.mode==='reveal')?S.pSetList.join('|'):'', sampling:(S.mode==='verify'||S.mode==='reveal')?S.sampling:'random', maxCards:S.mode==='draw'?S.maxCards:'', fixationMs:S.fixationMs, itiMs:S.itiMs, timeoutMs:S.timeoutMs,
     boardSize:S.mode==='search'?S.boardSize:'', exactlyOne:S.mode==='search'?+S.exactlyOne:'', seed:S.seed, sessionStart:S.startISO,
     userAgent:navigator.userAgent, screenW:screen.width, screenH:screen.height, viewportW:innerWidth, viewportH:innerHeight,
     touchCapable:+isTouch, frameMs:+S.frameMs.toFixed(2)};
 }
-const COLS = ['pid','sessionId','task','version','mode','nFeatures','nValues','setSize','features','deckSize','nBlocks','trialsPerBlock','practiceOn','nPractice','feedbackOn','pSetList','sampling','maxCards','fixationMs','itiMs','timeoutMs','boardSize','exactlyOne','seed','sessionStart','userAgent','screenW','screenH','viewportW','viewportH','touchCapable','frameMs',
+const COLS = ['pid','sessionId','task','game','version','mode','nFeatures','nValues','setSize','features','deckSize','nBlocks','trialsPerBlock','practiceOn','nPractice','feedbackOn','pSetList','sampling','maxCards','fixationMs','itiMs','timeoutMs','boardSize','exactlyOne','seed','sessionStart','userAgent','screenW','screenH','viewportW','viewportH','touchCapable','frameMs',
   'phase','block','pSet','trialInBlock','trialGlobal','restartCount','pauseMsTotal','interrupted','trialType','level','rowType','attempt',
   'fixOnset','intendedOnset','renderFrame','actualOnset','onsetError',
   'cards','cardCodes','isSet','nSame','nDiff','nBroken','sameFeatures','diffFeatures','brokenFeatures',
@@ -1108,16 +1185,19 @@ function finish(ended){
   if (rows.length) download(`${fileBase()}_ALL.csv`, toCSV(rows));
   window.SETTASK.state = 'done';
   stage.innerHTML = `<div class="panel"><h1>${ended?'Session ended early':'All done — thank you!'}</h1>
-    <div class="muted">Participant ${S.pid} · ${({verify:'Verify',search:'Search',reveal:'Reveal',draw:'Draw & find'})[S.mode]} · ${S.D} features × ${S.V} values · sets of ${S.S} · seed ${S.seed}</div>
+    <div class="muted">Participant ${S.pid} · ${S.game ? PRESETS[S.game].name : 'Custom'} (${({verify:'Verify',search:'Search',reveal:'Reveal',draw:'Draw & find'})[S.mode]}) · ${S.D} features × ${S.V} values · sets of ${S.S} · seed ${S.seed}</div>
     ${rows.some(r=>r.phase==='test') ? summaryHTML() : '<p>No test data were collected.</p>'}
-    <div class="row"><button class="btn" id="dlAll" type="button">Download all data (_ALL.csv)</button><button class="btn sec" id="again" type="button">New session</button></div></div>`;
+    <div class="row"><button class="btn" id="dlAll" type="button">Download all data (_ALL.csv)</button><button class="btn sec" id="again" type="button">Play another game</button></div></div>`;
   $('#dlAll').onclick = () => download(`${fileBase()}_ALL.csv`, toCSV(rows));
-  $('#again').onclick = () => location.reload();
+  $('#again').onclick = () => { if (FROM_INDEX) location.href = '../index.html'; else if ([...P.keys()].length) location.reload(); else { const pid = S.pid; S = null; rows = []; menuScreen(pid) } };
 }
 
 // test hook used by the headless simulated participant (read-only info about the current trial)
 window.SETTASK = {state:'setup', current:null, rows:()=>rows, settings:()=>S, toCSV:()=>toCSV(rows)};
-setupScreen();
+const FROM_INDEX = P.has('game') || P.has('custom');   // opened from the repo landing page
+function backToGames(pid){ if (FROM_INDEX) location.href = '../index.html'; else menuScreen(pid) }
+if (P.has('game') && PRESETS[P.get('game')]) startPreset(P.get('game'), (P.get('pid')||'').trim());
+else if ([...P.keys()].length) setupScreen(); else menuScreen();
 </script>
 </body>
 </html>
